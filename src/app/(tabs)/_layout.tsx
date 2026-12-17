@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router, usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { type ColorValue } from 'react-native';
 import { C, type IconName } from '../../components/ui';
 import { useApp } from '../../lib/store';
+import { firstVisibleTab, useHiddenTabs, type TabName } from '../../lib/tabPrefs';
 
 function icon(name: IconName, active: IconName) {
   return ({ color, focused }: { color: ColorValue; focused: boolean }) => <Ionicons name={focused ? active : name} size={23} color={color as string} />;
@@ -14,6 +16,16 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 export default function TabsLayout() {
   const { pulse, account } = useApp();
+  const { hidden, loaded } = useHiddenTabs();
+  const pathname = usePathname();
+  const redirected = useRef(false);
+  // "Hari ini" is the start tab; if the admin hid it, open the first visible tab instead.
+  useEffect(() => {
+    if (!loaded || redirected.current) return;
+    redirected.current = true;
+    if (hidden.includes('index') && pathname === '/') router.replace(firstVisibleTab(hidden) as never);
+  }, [loaded, hidden, pathname]);
+  const hide = (n: TabName) => (hidden.includes(n) ? { href: null } : {});
   const waitingProof =
     pulse?.pendingOrders.filter((o) => o.status === 'WAITING_VERIFICATION').length ??
     (account?.orders || []).filter((o) => o.status === 'WAITING_VERIFICATION').length;
@@ -24,25 +36,27 @@ export default function TabsLayout() {
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: '#8A9A92',
         tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.line },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 10.5, fontWeight: '700' },
         headerStyle: { backgroundColor: C.bg },
         headerShadowVisible: false,
         headerTitleStyle: { color: C.ink, fontWeight: '800', fontSize: 18 },
         sceneStyle: { backgroundColor: C.bg },
       }}
     >
-      <Tabs.Screen name="beranda" options={{ title: 'Beranda', headerShown: false, tabBarIcon: icon('globe-outline', 'globe') }} />
-      <Tabs.Screen name="index" options={{ title: 'Hari ini', tabBarIcon: icon('today-outline', 'today') }} />
+      <Tabs.Screen name="beranda" options={{ ...hide('beranda'), title: 'Beranda', headerShown: false, tabBarIcon: icon('globe-outline', 'globe') }} />
+      <Tabs.Screen name="index" options={{ ...hide('index'), title: 'Hari ini', tabBarIcon: icon('today-outline', 'today') }} />
       <Tabs.Screen
         name="orders"
         options={{
+          ...hide('orders'),
           title: 'Pesanan',
           tabBarBadge: waitingProof ? waitingProof : undefined,
           tabBarBadgeStyle: { backgroundColor: C.rose, fontSize: 11 },
           tabBarIcon: icon('receipt-outline', 'receipt'),
         }}
       />
-      <Tabs.Screen name="rooms" options={{ title: 'Kamar', tabBarIcon: icon('bed-outline', 'bed') }} />
+      <Tabs.Screen name="rooms" options={{ ...hide('rooms'), title: 'Kamar', tabBarIcon: icon('bed-outline', 'bed') }} />
+      <Tabs.Screen name="keuangan" options={{ ...hide('keuangan'), title: 'Keuangan', tabBarIcon: icon('wallet-outline', 'wallet') }} />
       <Tabs.Screen name="more" options={{ title: 'Lainnya', tabBarIcon: icon('grid-outline', 'grid') }} />
     </Tabs>
   );

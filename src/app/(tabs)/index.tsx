@@ -1,19 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { FinanceChart } from '../../components/FinanceChart';
-import { Badge, C, Card, Chips, H2, Hero, ListItem, P, Row, Screen, Tile, type IconName, type Tone5 } from '../../components/ui';
+import { Badge, C, Card, H2, Hero, ListItem, P, Row, Screen, Tile, type IconName, type Tone5 } from '../../components/ui';
 import { backendIsOutdated } from '../../lib/api';
-import {
-  categoryBreakdown,
-  financeMonths,
-  monthLabel,
-  monthlySeries,
-  monthSummary,
-  needsBilling,
-  sortedRooms,
-} from '../../lib/derive';
+import { monthLabel, monthSummary, needsBilling, sortedRooms } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { openUpdate } from '../../lib/update';
 import { formatRp, todayWibIso } from '../../shared/format';
@@ -46,12 +37,8 @@ function Todo({ count, text, icon, tone, onPress }: { count: number; text: strin
 
 export default function Today() {
   const { account, refresh, lastSync, pulse, email, adminName, update } = useApp();
-  const months = useMemo(() => financeMonths(account), [account]);
-  const [period, setPeriod] = useState<string>(todayWibIso().slice(0, 7));
-  const series = useMemo(() => monthlySeries(account, [...months].reverse()), [account, months]);
-  const sum = monthSummary(account, period);
-  const topIn = categoryBreakdown(account, period, 'Pemasukan');
-  const topOut = categoryBreakdown(account, period, 'Pengeluaran');
+  const thisMonth = todayWibIso().slice(0, 7);
+  const sum = monthSummary(account, thisMonth);
 
   const orders = account?.orders || [];
   const rooms = sortedRooms(account);
@@ -111,15 +98,16 @@ export default function Today() {
       <Todo count={fbNew} icon="chatbubble-ellipses-outline" tone="amber" text="Kritik & saran baru" onPress={() => router.push('/feedback')} />
       <Todo count={repairsOpen} icon="construct-outline" tone="sky" text="Perbaikan belum selesai" onPress={() => router.push('/repairs')} />
 
-      <H2>Ringkasan keuangan</H2>
-      <Chips
-        scroll
-        value={period}
-        onChange={setPeriod}
-        options={[...months.map((m) => ({ value: m, label: monthLabel(m) })), { value: 'all', label: 'Semua bulan' }]}
-      />
-      <Card>
-        <Text style={hs.periodTitle}>{monthLabel(period)}</Text>
+      <H2
+        action={
+          <Text style={hs.link} onPress={() => router.push('/keuangan')}>
+            Buka Keuangan
+          </Text>
+        }
+      >
+        Keuangan {monthLabel(thisMonth)}
+      </H2>
+      <Card onPress={() => router.push('/keuangan')}>
         <View style={hs.money}>
           <View style={[hs.moneyBox, { backgroundColor: C.accentSoft }]}>
             <Row>
@@ -140,36 +128,6 @@ export default function Today() {
           <Text style={hs.netL}>Selisih</Text>
           <Text style={[hs.netN, { color: sum.net >= 0 ? C.accent : C.rose }]}>{formatRp(sum.net)}</Text>
         </View>
-        {topIn.length || topOut.length ? <View style={hs.sep} /> : null}
-        {topIn.map((c) => (
-          <Row key={`i-${c.category}`} style={{ justifyContent: 'space-between' }}>
-            <P size={13} muted>
-              + {c.category}
-            </P>
-            <P size={13} bold>
-              {formatRp(c.amount)}
-            </P>
-          </Row>
-        ))}
-        {topOut.map((c) => (
-          <Row key={`o-${c.category}`} style={{ justifyContent: 'space-between' }}>
-            <P size={13} muted>
-              − {c.category}
-            </P>
-            <P size={13} bold>
-              {formatRp(c.amount)}
-            </P>
-          </Row>
-        ))}
-      </Card>
-
-      <Card>
-        <P bold>Grafik pemasukan & pengeluaran</P>
-        {series.length ? (
-          <FinanceChart data={series} selected={period} onSelect={setPeriod} />
-        ) : (
-          <P muted>Belum ada data keuangan.</P>
-        )}
       </Card>
 
       <Card>
@@ -192,7 +150,7 @@ export default function Today() {
 
       <H2>Aksi cepat</H2>
       <View style={hs.tiles}>
-        <Tile icon="wallet-outline" title="Catat keuangan" onPress={() => router.push('/finance-new')} />
+        <Tile icon="add-circle-outline" title="Catat keuangan" onPress={() => router.push('/finance-new')} />
         <Tile icon="construct-outline" tone="sky" title="Lapor perbaikan" onPress={() => router.push('/repair/baru')} />
         <Tile icon="calendar-outline" tone="violet" title="Kalender hunian" onPress={() => router.push('/calendar')} />
         <Tile icon="logo-whatsapp" tone="amber" title="Template WA" onPress={() => router.push('/templates')} />
@@ -213,6 +171,7 @@ const hs = StyleSheet.create({
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statDot: { width: 8, height: 8, borderRadius: 4 },
   statL: { color: C.mintSoft, fontSize: 13, fontWeight: '600' },
+  link: { color: C.accent2, fontWeight: '700', fontSize: 13 },
   periodTitle: { fontSize: 13, fontWeight: '800', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
   money: { flexDirection: 'row', gap: 10 },
   moneyBox: { flex: 1, borderRadius: 14, padding: 12, gap: 6 },

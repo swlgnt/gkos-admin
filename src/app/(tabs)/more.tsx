@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import React from 'react';
 import { Linking, View } from 'react-native';
-import { Badge, H2, ListItem, P, Screen } from '../../components/ui';
+import { Badge, Card, H2, ListItem, P, Screen, SwitchRow } from '../../components/ui';
 import { API_BASE } from '../../lib/api';
 import { useApp } from '../../lib/store';
+import { setTabVisible, TAB_CHOICES, useHiddenTabs } from '../../lib/tabPrefs';
 import { currentVersionLabel, openUpdate } from '../../lib/update';
 
 export default function More() {
-  const { account, update } = useApp();
+  const { account, update, toast } = useApp();
+  const { hidden } = useHiddenTabs();
   const fbNew = (account?.feedbacks || []).filter((f) => f.status === 'Baru').length;
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
   return (
@@ -35,7 +37,8 @@ export default function More() {
       />
 
       <H2>Pengelolaan</H2>
-      <ListItem icon="wallet-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
+      <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/keuangan')} />
+      <ListItem icon="add-circle-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
       <ListItem
         icon="construct-outline"
         tone="sky"
@@ -45,6 +48,24 @@ export default function More() {
         onPress={() => router.push('/repairs')}
       />
       <ListItem icon="calendar-outline" tone="violet" title="Kalender hunian" subtitle="Kapan kamar terisi, kosong, dan siapa yang keluar." onPress={() => router.push('/calendar')} />
+
+      <H2>Tab di bawah</H2>
+      <Card style={{ gap: 4 }}>
+        {TAB_CHOICES.map((t) => (
+          <SwitchRow
+            key={t.name}
+            label={`${t.title}  ·  ${t.note}`}
+            value={!hidden.includes(t.name)}
+            onChange={async (v) => {
+              const ok = await setTabVisible(t.name, v);
+              if (!ok) toast('Sisakan minimal satu tab selain Lainnya.', true);
+            }}
+          />
+        ))}
+        <P muted size={12}>
+          Tab Lainnya selalu tampil. Tab yang disembunyikan tetap bisa dibuka lewat notifikasi dan tautan di dalam aplikasi.
+        </P>
+      </Card>
 
       <H2>Aplikasi</H2>
       <ListItem icon="settings-outline" tone="soft" title="Pengaturan aplikasi" subtitle="Notifikasi, PIN, perangkat, pembaruan." onPress={() => router.push('/settings')} />

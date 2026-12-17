@@ -268,8 +268,8 @@ export function ListItem({
           </P>
         ) : null}
       </View>
-      {right}
-      {onPress ? <Ionicons name="chevron-forward" size={18} color={C.muted} /> : null}
+      {right ? <View style={{ alignSelf: 'center', justifyContent: 'center' }}>{right}</View> : null}
+      {onPress ? <Ionicons name="chevron-forward" size={18} color={C.muted} style={{ alignSelf: 'center' }} /> : null}
     </Card>
   );
 }
@@ -424,8 +424,8 @@ export const s = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: 14, paddingVertical: 8 },
   chipText: { fontSize: 13, fontWeight: '700', color: C.ink },
-  badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 12, fontWeight: '800' },
+  badge: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, minWidth: 26, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '800', textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
   kvK: { fontSize: 13, color: C.muted, flexShrink: 0 },

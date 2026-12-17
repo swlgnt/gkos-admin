@@ -9,12 +9,16 @@ import { fmtDate, formatRp, padRoom } from '../../shared/format';
 
 type Filter = 'all' | 'Kosong' | 'Dipesan' | 'Terisi' | 'tagih' | 'paket';
 
+const COLS = 8;
+const GAP = 6;
 const STATUS_COLOR: Record<string, string> = { Kosong: '#9CA3AF', Dipesan: '#D97706', Terisi: C.accent2 };
 
 export default function Rooms() {
   const { account, refresh } = useApp();
   const params = useLocalSearchParams<{ f?: string }>();
   const [filter, setFilter] = useState<Filter>('all');
+  const [gridW, setGridW] = useState(0);
+  const cell = Math.floor((gridW - GAP * (COLS - 1)) / COLS);
 
   useEffect(() => {
     if (params.f === 'tagih' || params.f === 'paket') setFilter(params.f);
@@ -43,12 +47,19 @@ export default function Rooms() {
             <Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>Kalender</Text>
           </Pressable>
         </Row>
-        <View style={rs.grid}>
-          {all.map((r) => (
-            <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={[rs.cell, { backgroundColor: STATUS_COLOR[r.status] || C.muted }]}>
-              <Text style={rs.cellText}>{padRoom(r.number)}</Text>
-            </Pressable>
-          ))}
+        {/* Measured grid: 8 equal square cells per row, numbers centred. */}
+        <View style={rs.grid} onLayout={(e) => setGridW(e.nativeEvent.layout.width)}>
+          {gridW
+            ? all.map((r) => (
+                <Pressable
+                  key={r.number}
+                  onPress={() => router.push(`/room/${r.number}`)}
+                  style={({ pressed }) => [rs.cell, { width: cell, height: cell, backgroundColor: STATUS_COLOR[r.status] || C.muted }, pressed && { opacity: 0.8 }]}
+                >
+                  <Text style={rs.cellText}>{padRoom(r.number)}</Text>
+                </Pressable>
+              ))
+            : null}
         </View>
         <Row style={{ gap: 14 }}>
           {['Kosong', 'Dipesan', 'Terisi'].map((k) => (
@@ -117,9 +128,9 @@ export default function Rooms() {
 }
 
 const rs = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  cell: { width: '11.4%', aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  cellText: { color: '#FFF', fontWeight: '800', fontSize: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  cell: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  cellText: { color: '#FFF', fontWeight: '800', fontSize: 13, lineHeight: 16, textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
   dot: { width: 10, height: 10, borderRadius: 3 },
   card: {
     flexDirection: 'row',
