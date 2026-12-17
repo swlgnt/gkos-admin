@@ -25,7 +25,11 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT", "POST_NOTIFICATIONS"],
+      "permissions": [
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT",
+        "POST_NOTIFICATIONS"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
@@ -34,11 +38,24 @@
       "expo-background-task",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "Face ID dipakai untuk membuka aplikasi G Kost Admin." }
+        {
+          "faceIDPermission": "Face ID dipakai untuk membuka aplikasi G Kost Admin."
+        }
       ],
       [
         "expo-notifications",
-        { "enableRemoteNotifications": false, "color": "#0D4A38" }
+        {
+          "enableRemoteNotifications": false,
+          "color": "#0D4A38"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager (expo-background-task) membuat database Room lewat refleksi: jangan dibuang R8\n-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keep class androidx.work.** { *; }\n-keep class androidx.startup.** { *; }"
+          }
+        }
       ]
     ],
     "experiments": {
