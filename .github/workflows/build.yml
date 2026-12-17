@@ -64,10 +64,9 @@ jobs:
 
   ios:
     needs: test
-    runs-on: macos-15
+    # Expo SDK 58 builds its JSI framework with the Xcode 27 toolchain
+    runs-on: xcode-27
     steps:
-      - uses: maxim-lobanov/setup-xcode@v1
-        with: { xcode-version: latest-stable }
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -78,9 +77,18 @@ jobs:
           set -o pipefail
           WS=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
-          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+          xcodebuild -version
+          if ! xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > "$RUNNER_TEMP/xcodebuild.log" 2>&1; then
+            echo "::group::Errors"
+            grep -n -E "error:|fatal|failed with exit code|\*\* ARCHIVE FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -60 || true
+            echo "::endgroup::"
+            grep -n -A60 "PhaseScriptExecution .*Build.ExpoModulesJSI" "$RUNNER_TEMP/xcodebuild.log" | grep -v "^[0-9]*-    export " | head -120 || true
+            tail -60 "$RUNNER_TEMP/xcodebuild.log"
+            exit 1
+          fi
+          tail -5 "$RUNNER_TEMP/xcodebuild.log"
       - name: Package IPA and read permissions for AltStore
         run: |
           APP=$(ls -d "$RUNNER_TEMP"/App.xcarchive/Products/Applications/*.app | head -1)
