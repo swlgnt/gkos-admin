@@ -4,8 +4,24 @@
  */
 export const API_BASE = 'https://griyakos.vercel.app';
 export const MIN_BACKEND_VERSION = '2026-12-17.1';
+export const ADMIN_APP_KEY_HEADER = 'X-GKos-App-Key';
+// Must use static dot-notation so Expo Metro inlines EXPO_PUBLIC_ADMIN_APP_KEY at bundle time.
+const BAKED_ADMIN_APP_KEY = (process.env.EXPO_PUBLIC_ADMIN_APP_KEY || '').trim();
 
 const TIMEOUT_MS = 45_000;
+
+export function buildRpcHeaders(appKey: string = BAKED_ADMIN_APP_KEY): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'X-GKos-Client': 'admin-app',
+  };
+  const cleanKey = String(appKey || '').trim();
+  if (cleanKey) {
+    headers[ADMIN_APP_KEY_HEADER] = cleanKey;
+  }
+  return headers;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -28,11 +44,7 @@ export async function rpc<T = unknown>(fn: string, ...args: unknown[]): Promise<
   try {
     res = await fetch(`${API_BASE}/api/rpc`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-GKos-Client': 'admin-app',
-      },
+      headers: buildRpcHeaders(),
       body: JSON.stringify({ fn, args }),
       signal: ctrl.signal,
     });

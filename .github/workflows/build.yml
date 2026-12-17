@@ -40,10 +40,14 @@ jobs:
       - name: Check signing secrets
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          APP_KEY: ${{ secrets.ADMIN_APP_KEY }}
         run: |
           if [ -z "$KS" ]; then
             echo "::error::Secret ANDROID_KEYSTORE_BASE64 belum diisi (Settings > Secrets and variables > Actions)."
             exit 1
+          fi
+          if [ -z "$APP_KEY" ]; then
+            echo "::warning::Secret ADMIN_APP_KEY belum diisi (Settings > Secrets and variables > Actions). Build tetap jalan tanpa header X-GKos-App-Key."
           fi
       - run: npm ci
       - run: npx expo prebuild --platform android --no-install
@@ -53,7 +57,12 @@ jobs:
           GKOS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           GKOS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           GKOS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPO_PUBLIC_ADMIN_APP_KEY: ${{ secrets.ADMIN_APP_KEY }}
         run: |
+          trap 'rm -f "$GITHUB_WORKSPACE/.env.local"' EXIT
+          if [ -n "$EXPO_PUBLIC_ADMIN_APP_KEY" ]; then
+            printf 'EXPO_PUBLIC_ADMIN_APP_KEY=%s\n' "$EXPO_PUBLIC_ADMIN_APP_KEY" > "$GITHUB_WORKSPACE/.env.local"
+          fi
           export GKOS_KEYSTORE_PATH="$RUNNER_TEMP/gkos-release.p12"
           echo "$GKOS_KEYSTORE_B64" | base64 -d > "$GKOS_KEYSTORE_PATH"
           cd android
@@ -73,8 +82,14 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild --platform ios
       - name: Build unsigned app (AltStore signs it on the phone)
+        env:
+          EXPO_PUBLIC_ADMIN_APP_KEY: ${{ secrets.ADMIN_APP_KEY }}
         run: |
           set -o pipefail
+          trap 'rm -f "$GITHUB_WORKSPACE/.env.local"' EXIT
+          if [ -n "$EXPO_PUBLIC_ADMIN_APP_KEY" ]; then
+            printf 'EXPO_PUBLIC_ADMIN_APP_KEY=%s\n' "$EXPO_PUBLIC_ADMIN_APP_KEY" > "$GITHUB_WORKSPACE/.env.local"
+          fi
           WS=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
           xcodebuild -version

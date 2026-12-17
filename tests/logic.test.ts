@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { backendIsOutdated } from '../src/lib/api';
+import { ADMIN_APP_KEY_HEADER, backendIsOutdated, buildRpcHeaders } from '../src/lib/api';
 import { monthSummary, needsBilling } from '../src/lib/derive';
 import { loginRejectionNotice } from '../src/lib/authNotice';
 import { DEFAULT_PREFS, diffPulse, type PulsePayload } from '../src/lib/pulseDiff';
@@ -155,4 +155,14 @@ test('loginRejectionNotice handles not_admin, inactive, and not_registered clean
   assert.equal(notReg.title, 'Bukan admin terdaftar');
   assert.match(notReg.body, /tidak terdaftar sebagai admin/i);
   assert.ok(!notReg.body.includes('\u2014'));
+});
+
+test('buildRpcHeaders includes X-GKos-App-Key only when configured', () => {
+  const withoutKey = buildRpcHeaders('');
+  assert.equal(withoutKey['X-GKos-Client'], 'admin-app');
+  assert.equal(ADMIN_APP_KEY_HEADER in withoutKey, false);
+
+  const withKey = buildRpcHeaders('  secret-123  ');
+  assert.equal(withKey['X-GKos-Client'], 'admin-app');
+  assert.equal(withKey[ADMIN_APP_KEY_HEADER], 'secret-123');
 });
