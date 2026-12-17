@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { NativeTabs } from 'expo-router/native-tabs';
 import React, { useEffect, useRef } from 'react';
-import { type ColorValue } from 'react-native';
+import { Platform, type ColorValue } from 'react-native';
 import { C, type IconName } from '../../components/ui';
 import { useApp } from '../../lib/store';
 import { firstVisibleTab, useHiddenTabs, type TabName } from '../../lib/tabPrefs';
@@ -29,6 +30,63 @@ export default function TabsLayout() {
   const waitingProof =
     pulse?.pendingOrders.filter((o) => o.status === 'WAITING_VERIFICATION').length ??
     (account?.orders || []).filter((o) => o.status === 'WAITING_VERIFICATION').length;
+
+  if (Platform.OS === 'ios') {
+    return (
+      <NativeTabs tintColor={C.accent} minimizeBehavior="onScrollDown" badgeBackgroundColor={C.rose}>
+        <NativeTabs.Trigger name="beranda" hidden={hidden.includes('beranda')}>
+          <NativeTabs.Trigger.Icon
+            sf="globe"
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="globe-outline" />}
+          />
+          <NativeTabs.Trigger.Label>Beranda</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="index" hidden={hidden.includes('index')}>
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'sun.max', selected: 'sun.max.fill' }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="today-outline" />}
+          />
+          <NativeTabs.Trigger.Label>Hari ini</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="orders" hidden={hidden.includes('orders')}>
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'doc.text', selected: 'doc.text.fill' }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="receipt-outline" />}
+          />
+          <NativeTabs.Trigger.Label>Pesanan</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Badge hidden={!waitingProof}>
+            {waitingProof ? String(waitingProof) : ''}
+          </NativeTabs.Trigger.Badge>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="rooms" hidden={hidden.includes('rooms')}>
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'bed.double', selected: 'bed.double.fill' }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="bed-outline" />}
+          />
+          <NativeTabs.Trigger.Label>Kamar</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="keuangan" hidden={hidden.includes('keuangan')}>
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'creditcard', selected: 'creditcard.fill' }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="wallet-outline" />}
+          />
+          <NativeTabs.Trigger.Label>Keuangan</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+
+        <NativeTabs.Trigger name="more">
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' }}
+            src={<NativeTabs.Trigger.VectorIcon family={Ionicons} name="grid-outline" />}
+          />
+          <NativeTabs.Trigger.Label>Lainnya</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      </NativeTabs>
+    );
+  }
 
   return (
     <Tabs

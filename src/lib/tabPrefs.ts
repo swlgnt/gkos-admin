@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
 /** Bottom tabs the admin can show or hide. "Lainnya" always stays, since tab settings live there. */
 export const TAB_CHOICES = [
@@ -13,7 +14,8 @@ export const TAB_CHOICES = [
 export type TabName = (typeof TAB_CHOICES)[number]['name'] | 'more';
 
 const KEY = 'gkos.tabs.hidden.v1';
-let hidden: TabName[] = [];
+const DEFAULT_HIDDEN: TabName[] = Platform.OS === 'ios' ? ['beranda'] : [];
+let hidden: TabName[] = [...DEFAULT_HIDDEN];
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -24,11 +26,15 @@ function emit() {
 async function load() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    const arr = raw ? (JSON.parse(raw) as unknown) : [];
-    const valid = new Set<string>(TAB_CHOICES.map((t) => t.name));
-    hidden = Array.isArray(arr) ? (arr.filter((x) => typeof x === 'string' && valid.has(x)) as TabName[]) : [];
+    if (raw === null) {
+      hidden = [...DEFAULT_HIDDEN];
+    } else {
+      const arr = JSON.parse(raw) as unknown;
+      const valid = new Set<string>(TAB_CHOICES.map((t) => t.name));
+      hidden = Array.isArray(arr) ? (arr.filter((x) => typeof x === 'string' && valid.has(x)) as TabName[]) : [];
+    }
   } catch {
-    hidden = [];
+    hidden = [...DEFAULT_HIDDEN];
   }
   loaded = true;
   emit();

@@ -37,7 +37,7 @@ export default function Rooms() {
   );
 
   return (
-    <Screen onRefresh={() => refresh()}>
+    <Screen tabScreen title="Kamar" onRefresh={() => refresh()}>
       {/* Mini map of all 16 rooms */}
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>

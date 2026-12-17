@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../lib/store';
+import { GlassSurface, supportsLiquidGlass } from './glass';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -58,11 +59,15 @@ export function Screen({
   onRefresh,
   scroll = true,
   padded = true,
+  title,
+  tabScreen,
 }: {
   children: React.ReactNode;
   onRefresh?: () => unknown;
   scroll?: boolean;
   padded?: boolean;
+  title?: string;
+  tabScreen?: boolean;
 }) {
   const [pulling, setPulling] = useState(false);
   const pull = useCallback(async () => {
@@ -75,15 +80,24 @@ export function Screen({
     }
   }, [onRefresh]);
   if (!scroll) return <View style={s.screen}>{children}</View>;
+  const showIosTabHeader = Platform.OS === 'ios' && Boolean(tabScreen && title);
   return (
-    <ScrollView
-      style={s.screen}
-      contentContainerStyle={padded ? s.content : { paddingBottom: 40 }}
-      keyboardShouldPersistTaps="handled"
-      refreshControl={onRefresh ? <RefreshControl refreshing={pulling} onRefresh={pull} tintColor={C.accent} colors={[C.accent]} /> : undefined}
-    >
-      {children}
-    </ScrollView>
+    <View style={s.screen}>
+      {showIosTabHeader ? (
+        <SafeAreaView edges={['top']} style={s.iosHeaderWrap}>
+          <Text style={s.iosHeaderTitle}>{title}</Text>
+        </SafeAreaView>
+      ) : null}
+      <ScrollView
+        style={s.screen}
+        contentContainerStyle={padded ? s.content : { paddingBottom: Platform.OS === 'ios' ? 110 : 40 }}
+        contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? (showIosTabHeader ? 'never' : 'automatic') : undefined}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={onRefresh ? <RefreshControl refreshing={pulling} onRefresh={pull} tintColor={C.accent} colors={[C.accent]} /> : undefined}
+      >
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -226,17 +240,26 @@ export function Btn({
 
 /** Square action tile with an icon, used for quick actions. */
 export function Tile({ icon, title, tone = 'green', onPress, badge }: { icon: IconName; title: string; tone?: Tone5; onPress: () => void; badge?: number }) {
+  const glass = supportsLiquidGlass();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.tile, shadow, pressed && { opacity: 0.85 }]}>
-      <IconBubble name={icon} tone={tone} size={42} />
-      <Text style={s.tileText} numberOfLines={2}>
-        {title}
-      </Text>
-      {badge ? (
-        <View style={s.tileBadge}>
-          <Text style={s.tileBadgeText}>{badge}</Text>
-        </View>
-      ) : null}
+    <Pressable onPress={onPress} style={({ pressed }) => [s.tilePress, pressed && (glass ? { transform: [{ scale: 0.97 }] } : { opacity: 0.85 })]}>
+      <GlassSurface
+        glassStyle="regular"
+        interactive={glass}
+        tintColor="rgba(255,255,255,0.6)"
+        style={[s.tile, glass && s.tileGlass]}
+        fallbackStyle={[s.tileFallback, shadow]}
+      >
+        <IconBubble name={icon} tone={tone} size={42} />
+        <Text style={s.tileText} numberOfLines={2}>
+          {title}
+        </Text>
+        {badge ? (
+          <View style={s.tileBadge}>
+            <Text style={s.tileBadgeText}>{badge}</Text>
+          </View>
+        ) : null}
+      </GlassSurface>
     </Pressable>
   );
 }
@@ -294,11 +317,20 @@ export function Chips<T extends string>({
   onChange: (v: T) => void;
   scroll?: boolean;
 }) {
+  const glass = supportsLiquidGlass();
   const items = options.map((o) => {
     const on = o.value === value;
     return (
-      <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, on && { backgroundColor: C.accent, borderColor: C.accent }]}>
-        <Text style={[s.chipText, on && { color: '#FFF' }]}>{o.label}</Text>
+      <Pressable key={o.value} onPress={() => onChange(o.value)} style={({ pressed }) => [pressed && { transform: [{ scale: 0.96 }] }]}>
+        <GlassSurface
+          glassStyle="regular"
+          interactive={glass}
+          tintColor={on ? C.accent : 'rgba(255,255,255,0.55)'}
+          style={[s.chip, glass && s.chipGlass]}
+          fallbackStyle={[s.chipFallback, on && { backgroundColor: C.accent, borderColor: C.accent }]}
+        >
+          <Text style={[s.chipText, on && { color: '#FFF' }]}>{o.label}</Text>
+        </GlassSurface>
       </Pressable>
     );
   });
@@ -362,10 +394,16 @@ export function ToastHost() {
   return (
     <SafeAreaView edges={['bottom']} style={s.toastWrap} pointerEvents="none">
       {toasts.map((t) => (
-        <View key={t.id} style={[s.toast, t.error && { backgroundColor: C.rose }]}>
+        <GlassSurface
+          key={t.id}
+          glassStyle="regular"
+          tintColor={t.error ? 'rgba(190,18,60,0.82)' : 'rgba(15,61,46,0.86)'}
+          style={s.toast}
+          fallbackStyle={[s.toastFallback, t.error && { backgroundColor: C.rose }]}
+        >
           <Ionicons name={t.error ? 'alert-circle' : 'checkmark-circle'} size={18} color="#FFF" />
           <Text style={s.toastText}>{t.text}</Text>
-        </View>
+        </GlassSurface>
       ))}
     </SafeAreaView>
   );
@@ -373,7 +411,9 @@ export function ToastHost() {
 
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
-  content: { padding: 16, gap: 12, paddingBottom: 40 },
+  iosHeaderWrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, backgroundColor: C.bg },
+  iosHeaderTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.4 },
+  content: { padding: 16, gap: 12, paddingBottom: Platform.OS === 'ios' ? 110 : 40 },
   card: { backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
   hero: { borderRadius: 22, padding: 18, gap: 10 },
   h1: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: C.ink },
@@ -385,17 +425,15 @@ export const s = StyleSheet.create({
   btnSmall: { minHeight: 40, paddingHorizontal: 12, borderRadius: 12 },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnText: { fontSize: 15, fontWeight: '700' },
+  tilePress: { flexBasis: '47%', flexGrow: 1 },
   tile: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    backgroundColor: C.surface,
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: C.line,
     padding: 14,
     gap: 10,
     minHeight: 104,
   },
+  tileGlass: { overflow: 'hidden' },
+  tileFallback: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   tileText: { fontSize: 14, fontWeight: '700', color: C.ink },
   tileBadge: {
     position: 'absolute',
@@ -422,7 +460,9 @@ export const s = StyleSheet.create({
     color: C.ink,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chipGlass: { overflow: 'hidden' },
+  chipFallback: { borderWidth: 1, borderColor: C.line, backgroundColor: C.surface },
   chipText: { fontSize: 13, fontWeight: '700', color: C.ink },
   badge: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, minWidth: 26, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '800', textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
@@ -430,7 +470,8 @@ export const s = StyleSheet.create({
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
   kvK: { fontSize: 13, color: C.muted, flexShrink: 0 },
   kvV: { fontSize: 13, color: C.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
-  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 74, alignItems: 'center', gap: 6, paddingHorizontal: 16 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.ink, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, maxWidth: 520 },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: Platform.OS === 'ios' ? 90 : 74, alignItems: 'center', gap: 6, paddingHorizontal: 16 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, maxWidth: 520, overflow: 'hidden' },
+  toastFallback: { backgroundColor: C.ink },
   toastText: { color: '#FFF', fontSize: 14, flexShrink: 1 },
 });

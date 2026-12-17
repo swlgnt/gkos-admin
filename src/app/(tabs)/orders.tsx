@@ -32,7 +32,7 @@ export default function Orders() {
   }, [account, filter, q]);
 
   return (
-    <Screen onRefresh={() => refresh()}>
+    <Screen tabScreen title="Pesanan" onRefresh={() => refresh()}>
       <View style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0 }]}>
         <Ionicons name="search" size={18} color={C.muted} />
         <TextInput

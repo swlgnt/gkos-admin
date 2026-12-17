@@ -86,7 +86,7 @@ export default function Keuangan() {
   }, [account, period, txFilter, q]);
 
   return (
-    <Screen onRefresh={() => refresh()}>
+    <Screen tabScreen title="Keuangan" onRefresh={() => refresh()}>
       <Chips
         scroll
         value={period}

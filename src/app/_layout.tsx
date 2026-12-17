@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Platform, ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LockView, LoginView, SetPinView } from '../components/auth';
 import { C, ToastHost } from '../components/ui';
@@ -48,7 +48,9 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: C.bg },
+            headerStyle: Platform.OS === 'ios' ? undefined : { backgroundColor: C.bg },
+            headerTransparent: Platform.OS === 'ios',
+            headerBlurEffect: Platform.OS === 'ios' ? 'systemChromeMaterialLight' : undefined,
             headerShadowVisible: false,
             headerTintColor: C.accent,
             headerTitleStyle: { color: C.ink, fontWeight: '800' },
@@ -57,6 +59,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="web" options={{ title: 'Beranda Web' }} />
           <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />
           <Stack.Screen name="room/[number]" options={{ title: 'Detail kamar' }} />
           <Stack.Screen name="finance-new" options={{ title: 'Catat keuangan' }} />

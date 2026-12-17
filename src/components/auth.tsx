@@ -1,26 +1,37 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Device from 'expo-device';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rpc } from '../lib/api';
+import { loginRejectionNotice, type LoginStatusReason } from '../lib/authNotice';
 import { setupNotifications } from '../lib/notify';
 import { MAX_PIN_FAILS, getPin, getPinFails, savePin, saveDevice, setPinFails } from '../lib/secure';
 import { useApp } from '../lib/store';
+import { GlassSurface, supportsLiquidGlass } from './glass';
 import { Btn, C, Field, H1, P } from './ui';
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <SafeAreaView style={a.shell}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={a.inner}>
-        <View style={a.brand}>
-          <Image source={require('../../assets/icon.png')} style={a.logo} />
-          <Text style={a.brandText}>G Kost Admin</Text>
-        </View>
-        {children}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <LinearGradient
+      colors={Platform.OS === 'ios' ? ['#DFF0E7', '#F3F6F2', '#E5F2EB'] : [C.bg, C.bg]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={a.shell}
+    >
+      <SafeAreaView style={a.safe}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={a.inner}>
+          <View style={a.brand}>
+            <Image source={require('../../assets/icon.png')} style={a.logo} />
+            <Text style={a.brandText}>G Kost Admin</Text>
+          </View>
+          {children}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
@@ -32,35 +43,44 @@ export function LoginView() {
   const [code, setCode] = useState('');
   const [masked, setMasked] = useState('');
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ title: string; body: string } | null>(null);
 
   const requestCode = async () => {
     const id = ident.trim();
-    if (!id) return;
+    if (!id) {
+      setNotice({
+        title: 'Isi Email atau No. WhatsApp',
+        body: 'Masukkan email atau nomor WhatsApp admin G Kost terlebih dahulu.',
+      });
+      return;
+    }
     setBusy(true);
     try {
       const res = await rpc<{
         registered?: boolean;
-        statusReason?: 'inactive' | 'not_registered';
+        statusReason?: LoginStatusReason;
         throttled?: boolean;
         channel?: 'whatsapp' | 'email';
         maskedTarget?: string;
         whatsapp?: string;
-      }>('requestCode', id);
+      }>('requestCode', id, 'auto', true);
       if (!res || res.registered === false) {
-        setNotice(
-          res?.statusReason === 'inactive'
-            ? 'Akun ini sudah nonaktif. Minta admin utama mengaktifkannya lagi di panel web (Pengguna).'
-            : 'Email atau nomor WhatsApp ini belum terdaftar sebagai admin G Kost. Periksa penulisannya, atau minta admin utama menambahkannya di panel web (Pengguna, peran Admin).'
-        );
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+        setNotice(loginRejectionNotice(res?.statusReason));
         return;
       }
-      setNotice('');
+      setNotice(null);
       setMasked(`${res.channel === 'whatsapp' ? 'WhatsApp' : 'email'} ${res.maskedTarget || id}`);
       if (res.throttled) toast('Kode sebelumnya masih berlaku. Cek WhatsApp/email Anda, atau tunggu sebentar untuk kirim ulang.');
       setStep('otp');
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Gagal mengirim kode.', true);
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim kode.';
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      if (/periksa alamat email|nomor|format|admin|terdaftar|nonaktif/i.test(msg)) {
+        setNotice({ title: 'Tidak dapat masuk', body: msg });
+      } else {
+        toast(msg, true);
+      }
     } finally {
       setBusy(false);
     }
@@ -107,56 +127,68 @@ export function LoginView() {
 
   return (
     <Shell>
-      {step === 'id' ? (
-        <View style={a.form}>
-          <H1>Masuk sebagai admin</H1>
-          <P muted>Login OTP cukup sekali di HP ini. Setelah itu aplikasi dibuka dengan Face ID, sidik jari, atau PIN.</P>
-          <Field
-            label="Email atau nomor WhatsApp admin"
-            value={ident}
-            onChangeText={(v) => {
-              setIdent(v);
-              if (notice) setNotice('');
-            }}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            placeholder="nama@gmail.com atau 0812..."
-            returnKeyType="send"
-            onSubmitEditing={requestCode}
-          />
-          {notice ? (
-            <View style={a.notice}>
-              <Text style={a.noticeText}>{notice}</Text>
-            </View>
-          ) : null}
-          <Btn title="Kirim kode OTP" onPress={requestCode} busy={busy} />
-        </View>
-      ) : (
-        <View style={a.form}>
-          <H1>Masukkan kode</H1>
-          <P muted>Kode 6 digit dikirim ke {masked}.</P>
-          <Field
-            label="Kode OTP"
-            value={code}
-            onChangeText={setCode}
-            keyboardType="number-pad"
-            maxLength={6}
-            autoFocus
-            textContentType="oneTimeCode"
-            returnKeyType="done"
-            onSubmitEditing={verify}
-          />
-          <Btn title="Masuk" onPress={verify} busy={busy} />
-          <Btn title="Ganti email / nomor" tone="quiet" onPress={() => setStep('id')} />
-        </View>
-      )}
+      <GlassSurface
+        glassStyle="regular"
+        tintColor="rgba(255,255,255,0.68)"
+        style={a.glassCard}
+        fallbackStyle={a.glassCardFallback}
+      >
+        {step === 'id' ? (
+          <View style={a.form}>
+            <H1>Masuk sebagai admin</H1>
+            <P muted>Login OTP cukup sekali di HP ini. Setelah itu aplikasi dibuka dengan Face ID, sidik jari, atau PIN.</P>
+            <Field
+              label="Email atau nomor WhatsApp admin"
+              value={ident}
+              onChangeText={(v) => {
+                setIdent(v);
+                if (notice) setNotice(null);
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              placeholder="nama@gmail.com atau 0812..."
+              returnKeyType="send"
+              onSubmitEditing={requestCode}
+            />
+            {notice ? (
+              <View style={a.notice}>
+                <Ionicons name="alert-circle" size={20} color={C.rose} style={{ marginTop: 1 }} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={a.noticeTitle}>{notice.title}</Text>
+                  <Text style={a.noticeText}>{notice.body}</Text>
+                </View>
+              </View>
+            ) : null}
+            <Btn title="Kirim kode OTP" onPress={requestCode} busy={busy} />
+          </View>
+        ) : (
+          <View style={a.form}>
+            <H1>Masukkan kode</H1>
+            <P muted>Kode 6 digit dikirim ke {masked}.</P>
+            <Field
+              label="Kode OTP"
+              value={code}
+              onChangeText={setCode}
+              keyboardType="number-pad"
+              maxLength={6}
+              autoFocus
+              textContentType="oneTimeCode"
+              returnKeyType="done"
+              onSubmitEditing={verify}
+            />
+            <Btn title="Masuk" onPress={verify} busy={busy} />
+            <Btn title="Ganti email / nomor" tone="quiet" onPress={() => setStep('id')} />
+          </View>
+        )}
+      </GlassSurface>
     </Shell>
   );
 }
 
 /* ---------- PIN pad ---------- */
 function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: (v: string) => void }) {
+  const glass = supportsLiquidGlass();
   const press = (k: string) => {
     Haptics.selectionAsync().catch(() => {});
     if (k === 'del') return onChange(value.slice(0, -1));
@@ -178,8 +210,20 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
           k === '' ? (
             <View key={i} style={a.key} />
           ) : (
-            <Pressable key={i} onPress={() => press(k)} style={({ pressed }) => [a.key, a.keyBtn, pressed && { backgroundColor: C.accentSoft }]}>
-              <Text style={a.keyText}>{k === 'del' ? '⌫' : k}</Text>
+            <Pressable
+              key={i}
+              onPress={() => press(k)}
+              style={({ pressed }) => [pressed && { transform: [{ scale: 0.94 }] }]}
+            >
+              <GlassSurface
+                glassStyle="regular"
+                interactive={glass}
+                tintColor="rgba(255,255,255,0.65)"
+                style={[a.key, a.keyGlass]}
+                fallbackStyle={a.keyBtn}
+              >
+                <Text style={a.keyText}>{k === 'del' ? '⌫' : k}</Text>
+              </GlassSurface>
             </Pressable>
           )
         )}
@@ -305,18 +349,23 @@ export function LockView() {
 
 const a = StyleSheet.create({
   shell: { flex: 1, backgroundColor: C.bg },
-  inner: { flex: 1, padding: 24, justifyContent: 'center', gap: 24 },
+  safe: { flex: 1 },
+  inner: { flex: 1, padding: 24, justifyContent: 'center', gap: 22 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center' },
   logo: { width: 52, height: 52, borderRadius: 14 },
   brandText: { fontSize: 20, fontWeight: '800', color: C.accent },
+  glassCard: { borderRadius: 24, padding: 20, width: '100%', maxWidth: 420, alignSelf: 'center', overflow: 'hidden' },
+  glassCardFallback: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   form: { gap: 14, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  notice: { backgroundColor: C.amberSoft, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#FCD34D' },
-  noticeText: { color: '#78350F', fontSize: 14, lineHeight: 20 },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: C.roseSoft, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#FDA4AF' },
+  noticeTitle: { color: C.rose, fontSize: 13, fontWeight: '800' },
+  noticeText: { color: '#881337', fontSize: 13, lineHeight: 19 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: C.accent },
   dotOn: { backgroundColor: C.accent },
   pad: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14, maxWidth: 300, alignSelf: 'center' },
   key: { width: 76, height: 64, alignItems: 'center', justifyContent: 'center' },
-  keyBtn: { borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  keyGlass: { borderRadius: 18, overflow: 'hidden' },
+  keyBtn: { borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   keyText: { fontSize: 24, fontWeight: '700', color: C.ink },
 });

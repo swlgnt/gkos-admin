@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GlassSurface } from '../../components/glass';
 import { Badge, C, Card, H2, Hero, ListItem, P, Row, Screen, Tile, type IconName, type Tone5 } from '../../components/ui';
 import { backendIsOutdated } from '../../lib/api';
 import { monthLabel, monthSummary, needsBilling, sortedRooms } from '../../lib/derive';
@@ -52,19 +53,19 @@ export default function Today() {
   const hello = adminName ? adminName.split(' ')[0] : 'admin';
 
   return (
-    <Screen onRefresh={() => refresh()}>
+    <Screen tabScreen title="Hari ini" onRefresh={() => refresh()}>
       <Hero>
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text style={hs.date}>{todayLabel()}</Text>
             <Text style={hs.hello}>Halo, {hello} 👋</Text>
           </View>
-          <View style={hs.sync}>
+          <GlassSurface glassStyle="clear" tintColor="rgba(167,243,208,0.22)" style={hs.syncGlass} fallbackStyle={hs.syncFallback}>
             <Ionicons name="cloud-done-outline" size={14} color={C.mint} />
             <Text style={hs.syncText}>
               {lastSync ? new Date(lastSync).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'memuat'}
             </Text>
-          </View>
+          </GlassSurface>
         </Row>
         <Text style={hs.email}>{email}</Text>
         <View style={hs.stats}>
@@ -163,7 +164,8 @@ const hs = StyleSheet.create({
   date: { color: C.mint, fontSize: 13, fontWeight: '600' },
   hello: { color: '#FFFFFF', fontSize: 24, lineHeight: 31, fontWeight: '800', marginTop: 2 },
   email: { color: 'rgba(236,253,245,0.75)', fontSize: 12 },
-  sync: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  syncGlass: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
+  syncFallback: { backgroundColor: 'rgba(255,255,255,0.12)' },
   syncText: { color: C.mint, fontSize: 12, fontWeight: '700' },
   stats: { flexDirection: 'row', gap: 10, marginTop: 6 },
   stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 12, gap: 2 },

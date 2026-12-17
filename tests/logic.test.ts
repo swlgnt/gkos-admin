@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { backendIsOutdated } from '../src/lib/api';
 import { monthSummary, needsBilling } from '../src/lib/derive';
+import { loginRejectionNotice } from '../src/lib/authNotice';
 import { DEFAULT_PREFS, diffPulse, type PulsePayload } from '../src/lib/pulseDiff';
 import { orderMatchesSearch } from '../src/shared/orderSearch';
 import type { AccountPayload, RoomRecord } from '../src/shared/types';
@@ -138,4 +139,20 @@ test('every group template builds with app data', () => {
   assert.ok(GROUP_SHORTCUT_TEMPLATES.filter((t) => t.zone === 'tenant').length >= 9);
   assert.ok(GROUP_SHORTCUT_TEMPLATES.filter((t) => t.zone === 'admin').length >= 6);
   for (const t of GROUP_SHORTCUT_TEMPLATES) assert.ok(t.build(ctx).length > 40, t.id);
+});
+
+test('loginRejectionNotice handles not_admin, inactive, and not_registered cleanly without em dashes', () => {
+  const notAdmin = loginRejectionNotice('not_admin');
+  assert.equal(notAdmin.title, 'Bukan akun Admin');
+  assert.match(notAdmin.body, /bukan admin G Kost/i);
+  assert.ok(!notAdmin.body.includes('\u2014'));
+
+  const inactive = loginRejectionNotice('inactive');
+  assert.equal(inactive.title, 'Akun Admin nonaktif');
+  assert.ok(!inactive.body.includes('\u2014'));
+
+  const notReg = loginRejectionNotice('not_registered');
+  assert.equal(notReg.title, 'Bukan admin terdaftar');
+  assert.match(notReg.body, /tidak terdaftar sebagai admin/i);
+  assert.ok(!notReg.body.includes('\u2014'));
 });
