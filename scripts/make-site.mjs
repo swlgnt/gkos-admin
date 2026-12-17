@@ -22,6 +22,9 @@ const meta = fs.existsSync(env('IOS_META')) ? JSON.parse(fs.readFileSync(env('IO
 const out = 'site';
 fs.mkdirSync(out, { recursive: true });
 fs.copyFileSync('assets/icon.png', path.join(out, 'icon.png'));
+// AltStore caches an icon by its URL forever, so each build gets its own file name.
+const ICON_FILE = `icon-${BUILD}.png`;
+fs.copyFileSync('assets/icon.png', path.join(out, ICON_FILE));
 
 const DESC =
   'Aplikasi khusus admin Griya Kost Putri (G Kost): verifikasi pesanan dan bukti transfer, kelola 16 kamar, ' +
@@ -32,7 +35,7 @@ const source = {
   name: 'G Kost Admin',
   subtitle: 'Aplikasi admin Griya Kost Putri',
   description: 'Sumber AltStore pribadi untuk aplikasi admin G Kost. Hanya bisa dipakai akun admin terdaftar.',
-  iconURL: `${PAGES}/icon.png`,
+  iconURL: `${PAGES}/${ICON_FILE}`,
   website: PAGES,
   tintColor: '#0D4A38',
   featuredApps: ['id.gkost.admin'],
@@ -43,7 +46,7 @@ const source = {
       developerName: 'Griya Kost Putri',
       subtitle: 'Kelola kos dari HP',
       localizedDescription: DESC,
-      iconURL: `${PAGES}/icon.png`,
+      iconURL: `${PAGES}/${ICON_FILE}`,
       tintColor: '#0D4A38',
       category: 'utilities',
       versions: [
@@ -96,7 +99,7 @@ const html = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>G Kost Admin · Unduh aplikasi</title>
-<link rel="icon" href="icon.png">
+<link rel="icon" href="${ICON_FILE}">
 <style>
   :root{--g:#0D4A38;--bg:#F4F1EA;--ink:#16231E;--mut:#5B6B63;--line:#DCE2DC;--gold:#D6B25E}
   *{box-sizing:border-box}
@@ -121,7 +124,7 @@ const html = `<!doctype html>
 <body>
 <main>
   <header>
-    <img src="icon.png" alt="">
+    <img src="${ICON_FILE}" alt="">
     <div>
       <h1>G Kost Admin</h1>
       <p class="sub">Aplikasi khusus admin Griya Kost Putri · versi ${VERSION} (build ${BUILD}) · ${date}</p>
