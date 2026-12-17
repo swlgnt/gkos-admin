@@ -14,7 +14,7 @@ function pct(days: number) {
 }
 
 export default function Calendar() {
-  const { account, refresh, loading } = useApp();
+  const { account, refresh } = useApp();
   const today = todayWibIso();
   const from = addDaysIso(today, -BEFORE);
   const to = addDaysIso(today, AFTER);
@@ -37,7 +37,7 @@ export default function Calendar() {
   });
 
   return (
-    <Screen onRefresh={() => refresh()} refreshing={loading}>
+    <Screen onRefresh={() => refresh()}>
       <P muted size={13}>
         {BEFORE} hari lalu sampai {AFTER} hari ke depan. Hijau = terisi, kuning = dipesan, garis = hari ini.
       </P>

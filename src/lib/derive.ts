@@ -48,6 +48,7 @@ export function orderTone(status: OrderRecord['status']): 'green' | 'amber' | 'r
 }
 
 export interface MonthSummary {
+  /** 'YYYY-MM' or 'all' */
   month: string;
   income: number;
   expense: number;
@@ -60,13 +61,17 @@ export interface MonthSummary {
   occupancyPct: number;
 }
 
-/** Totals for the current calendar month (WIB) plus current arrears and occupancy. */
+function inPeriod(date: string, period: string): boolean {
+  return period === 'all' || String(date || '').startsWith(period);
+}
+
+/** Totals for one month (WIB) or the whole history ('all'), plus current arrears and occupancy. */
 export function monthSummary(acc: AccountPayload | null, month = todayWibIso().slice(0, 7)): MonthSummary {
   const fin: FinanceRecord[] = acc?.finances || [];
   let income = 0;
   let expense = 0;
   for (const f of fin) {
-    if (!String(f.date || '').startsWith(month)) continue;
+    if (!inPeriod(f.date, month)) continue;
     const amt = Number(f.amount) || 0;
     if (f.type === 'Pemasukan') income += amt;
     else if (f.type === 'Pengeluaran') expense += amt;
@@ -99,8 +104,65 @@ export function monthSummary(acc: AccountPayload | null, month = todayWibIso().s
   };
 }
 
+/** Months that have finance entries, newest first, always including the current month. */
+export function financeMonths(acc: AccountPayload | null, now = todayWibIso().slice(0, 7)): string[] {
+  const set = new Set<string>([now]);
+  for (const f of acc?.finances || []) {
+    const m = String(f.date || '').slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(m)) set.add(m);
+  }
+  return [...set].sort((a, b) => b.localeCompare(a));
+}
+
+export interface MonthPoint {
+  month: string;
+  income: number;
+  expense: number;
+}
+
+/** Income and expense per month, oldest first (for the chart). */
+export function monthlySeries(acc: AccountPayload | null, months: string[]): MonthPoint[] {
+  const map = new Map<string, MonthPoint>(months.map((m) => [m, { month: m, income: 0, expense: 0 }]));
+  for (const f of acc?.finances || []) {
+    const pt = map.get(String(f.date || '').slice(0, 7));
+    if (!pt) continue;
+    const amt = Number(f.amount) || 0;
+    if (f.type === 'Pemasukan') pt.income += amt;
+    else if (f.type === 'Pengeluaran') pt.expense += amt;
+  }
+  return [...map.values()].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** Largest categories for a period. */
+export function categoryBreakdown(acc: AccountPayload | null, period: string, type: 'Pemasukan' | 'Pengeluaran', top = 4) {
+  const map = new Map<string, number>();
+  for (const f of acc?.finances || []) {
+    if (f.type !== type || !inPeriod(f.date, period)) continue;
+    const k = String(f.category || 'Lainnya');
+    map.set(k, (map.get(k) || 0) + (Number(f.amount) || 0));
+  }
+  return [...map.entries()]
+    .map(([category, amount]) => ({ category, amount }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, top);
+}
+
+/** Compact rupiah for chart labels: 1,2 jt / 850 rb. */
+export function rpShort(n: number): string {
+  const a = Math.abs(n);
+  if (a >= 1_000_000) return `${(n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace('.', ',')} jt`;
+  if (a >= 1_000) return `${Math.round(n / 1_000)} rb`;
+  return String(Math.round(n));
+}
+
 const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 export function monthLabel(ym: string): string {
+  if (ym === 'all') return 'Semua bulan';
   const [y, m] = ym.split('-').map(Number);
   return `${MONTHS_ID.at((m || 1) - 1) || ''} ${y || ''}`.trim();
+}
+
+export function monthShort(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return `${(MONTHS_ID.at((m || 1) - 1) || '').slice(0, 3)} ${String(y || '').slice(2)}`;
 }

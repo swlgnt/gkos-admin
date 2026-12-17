@@ -10,6 +10,7 @@ const OPTS: SecureStore.SecureStoreOptions = {
 
 const K_TOKEN = 'gkos_device_token';
 const K_EMAIL = 'gkos_device_email';
+const K_NAME = 'gkos_device_name';
 const K_PIN = 'gkos_pin';
 const K_FAILS = 'gkos_pin_fails';
 
@@ -21,9 +22,13 @@ export async function getDeviceToken(): Promise<string> {
 export async function getDeviceEmail(): Promise<string> {
   return (await SecureStore.getItemAsync(K_EMAIL, OPTS)) || '';
 }
-export async function saveDevice(token: string, email: string): Promise<void> {
+export async function getDeviceName(): Promise<string> {
+  return (await SecureStore.getItemAsync(K_NAME, OPTS)) || '';
+}
+export async function saveDevice(token: string, email: string, name = ''): Promise<void> {
   await SecureStore.setItemAsync(K_TOKEN, token, OPTS);
   await SecureStore.setItemAsync(K_EMAIL, email, OPTS);
+  await SecureStore.setItemAsync(K_NAME, name, OPTS);
 }
 export async function getPin(): Promise<string> {
   return (await SecureStore.getItemAsync(K_PIN, OPTS)) || '';
@@ -40,5 +45,5 @@ export async function setPinFails(n: number): Promise<void> {
 }
 /** Removes everything: used on logout, revocation, or 5 wrong PINs. */
 export async function wipeDevice(): Promise<void> {
-  await Promise.all([K_TOKEN, K_EMAIL, K_PIN, K_FAILS].map((k) => SecureStore.deleteItemAsync(k, OPTS)));
+  await Promise.all([K_TOKEN, K_EMAIL, K_NAME, K_PIN, K_FAILS].map((k) => SecureStore.deleteItemAsync(k, OPTS)));
 }

@@ -67,6 +67,24 @@ const source = {
 };
 fs.writeFileSync(path.join(out, 'apps.json'), JSON.stringify(source, null, 2));
 
+// Read by the app to offer updates (src/lib/update.ts).
+fs.writeFileSync(
+  path.join(out, 'version.json'),
+  JSON.stringify(
+    {
+      version: VERSION,
+      build: Number(BUILD),
+      date: NOW,
+      apkUrl: APK_URL,
+      ipaUrl: IPA_URL,
+      altstoreSourceUrl: `${PAGES}/apps.json`,
+      pageUrl: `${PAGES}/`,
+    },
+    null,
+    2
+  )
+);
+
 const mb = (n) => (n ? `${(n / 1048576).toFixed(1)} MB` : '');
 const date = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 const altUrl = `altstore://source?url=${encodeURIComponent(`${PAGES}/apps.json`)}`;

@@ -1,15 +1,18 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { Badge, Btn, Card, Chips, Empty, P, Row, Screen } from '../../components/ui';
-import { billingOf, graceLabel, needsBilling, sortedRooms, statusTone } from '../../lib/derive';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Badge, C, Card, Chips, Empty, P, Row, Screen, shadow } from '../../components/ui';
+import { billingOf, graceLabel, needsBilling, sortedRooms } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { fmtDate, formatRp, padRoom } from '../../shared/format';
 
 type Filter = 'all' | 'Kosong' | 'Dipesan' | 'Terisi' | 'tagih' | 'paket';
 
+const STATUS_COLOR: Record<string, string> = { Kosong: '#9CA3AF', Dipesan: '#D97706', Terisi: C.accent2 };
+
 export default function Rooms() {
-  const { account, refresh, loading } = useApp();
+  const { account, refresh } = useApp();
   const params = useLocalSearchParams<{ f?: string }>();
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -17,20 +20,50 @@ export default function Rooms() {
     if (params.f === 'tagih' || params.f === 'paket') setFilter(params.f);
   }, [params.f]);
 
+  const all = sortedRooms(account);
   const rooms = useMemo(
     () =>
-      sortedRooms(account).filter((r) => {
+      all.filter((r) => {
         if (filter === 'all') return true;
         if (filter === 'tagih') return needsBilling(r, account);
         if (filter === 'paket') return Number(r.pendingPlanMonths || 0) > 0;
         return r.status === filter;
       }),
-    [account, filter]
+    [all, account, filter]
   );
 
   return (
-    <Screen onRefresh={() => refresh()} refreshing={loading}>
+    <Screen onRefresh={() => refresh()}>
+      {/* Mini map of all 16 rooms */}
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <P bold>Peta kamar</P>
+          <Pressable onPress={() => router.push('/calendar')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Ionicons name="calendar-outline" size={16} color={C.accent} />
+            <Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>Kalender</Text>
+          </Pressable>
+        </Row>
+        <View style={rs.grid}>
+          {all.map((r) => (
+            <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={[rs.cell, { backgroundColor: STATUS_COLOR[r.status] || C.muted }]}>
+              <Text style={rs.cellText}>{padRoom(r.number)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <Row style={{ gap: 14 }}>
+          {['Kosong', 'Dipesan', 'Terisi'].map((k) => (
+            <Row key={k} style={{ gap: 5 }}>
+              <View style={[rs.dot, { backgroundColor: STATUS_COLOR[k] }]} />
+              <P size={12} muted>
+                {k}
+              </P>
+            </Row>
+          ))}
+        </Row>
+      </Card>
+
       <Chips<Filter>
+        scroll
         value={filter}
         onChange={setFilter}
         options={[
@@ -42,37 +75,65 @@ export default function Rooms() {
           { value: 'paket', label: 'Ubah paket' },
         ]}
       />
-      <Btn small tone="quiet" title="Lihat kalender hunian" onPress={() => router.push('/calendar')} />
-      {rooms.length === 0 ? <Empty text="Tidak ada kamar untuk filter ini." /> : null}
+      {rooms.length === 0 ? <Empty icon="bed-outline" text="Tidak ada kamar untuk filter ini." /> : null}
       {rooms.map((r) => {
         const b = billingOf(r);
         const g = graceLabel(r, account);
         return (
-          <Card key={r.number} onPress={() => router.push(`/room/${r.number}`)}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <P bold>
-                Kamar {padRoom(r.number)}
-                {r.name ? ` · ${r.name}` : ''}
-              </P>
-              <Badge text={r.status} tone={statusTone(r.status)} />
-            </Row>
-            <View style={{ gap: 2 }}>
-              <P muted size={13}>
-                {formatRp(r.price)}/bln
-                {r.status !== 'Kosong' ? ` · ${fmtDate(r.start, r.precision)} s.d. ${fmtDate(r.end, r.precision)}` : ''}
-              </P>
-              {r.status !== 'Kosong' && b.remaining > 0 ? <P size={13}>Sisa tagihan {formatRp(b.remaining)}</P> : null}
+          <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={({ pressed }) => [rs.card, shadow, pressed && { opacity: 0.88 }]}>
+            <View style={[rs.stripe, { backgroundColor: STATUS_COLOR[r.status] || C.muted }]} />
+            <View style={rs.num}>
+              <Text style={rs.numText}>{padRoom(r.number)}</Text>
             </View>
-            {g || r.pendingPlanMonths ? (
-              <Row style={{ flexWrap: 'wrap' }}>
-                {g ? <Badge text={g.text} tone={g.tone} /> : null}
-                {r.pendingPlanMonths ? <Badge text={`Minta paket ${r.pendingPlanMonths} bln`} tone="sky" /> : null}
-                {r.willLeave ? <Badge text="Akan keluar" tone="soft" /> : null}
+            <View style={{ flex: 1, gap: 3 }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <P bold numberOfLines={1} style={{ flex: 1 }}>
+                  {r.status === 'Kosong' ? 'Kamar kosong' : r.name || 'Penghuni'}
+                </P>
+                <Badge text={r.status} tone={r.status === 'Terisi' ? 'green' : r.status === 'Dipesan' ? 'amber' : 'soft'} />
               </Row>
-            ) : null}
-          </Card>
+              <P muted size={13} numberOfLines={1}>
+                {formatRp(r.price)}/bln
+                {r.status !== 'Kosong' ? ` · s.d. ${fmtDate(r.end, r.precision)}` : ''}
+              </P>
+              {r.status !== 'Kosong' && b.remaining > 0 ? (
+                <P size={13} bold color={C.rose}>
+                  Sisa tagihan {formatRp(b.remaining)}
+                </P>
+              ) : null}
+              {g || r.pendingPlanMonths || r.willLeave ? (
+                <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+                  {g ? <Badge text={g.text} tone={g.tone} /> : null}
+                  {r.pendingPlanMonths ? <Badge text={`Minta paket ${r.pendingPlanMonths} bln`} tone="violet" /> : null}
+                  {r.willLeave ? <Badge text="Akan keluar" tone="soft" /> : null}
+                </Row>
+              ) : null}
+            </View>
+          </Pressable>
         );
       })}
     </Screen>
   );
 }
+
+const rs = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  cell: { width: '11.4%', aspectRatio: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  cellText: { color: '#FFF', fontWeight: '800', fontSize: 12 },
+  dot: { width: 10, height: 10, borderRadius: 3 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.line,
+    padding: 12,
+    paddingLeft: 16,
+    overflow: 'hidden',
+  },
+  stripe: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
+  num: { width: 46, height: 46, borderRadius: 14, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' },
+  numText: { fontSize: 17, fontWeight: '800', color: C.accent },
+});

@@ -1,7 +1,8 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { Badge, Card, Chips, Empty, Field, P, Row, Screen } from '../../components/ui';
+import { TextInput, View } from 'react-native';
+import { Badge, C, Card, Chips, Empty, IconBubble, P, Row, Screen, s } from '../../components/ui';
 import { orderTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { formatRp, orderStatusLabel, padRoom } from '../../shared/format';
@@ -10,7 +11,7 @@ import { orderMatchesSearch } from '../../shared/orderSearch';
 type Filter = 'aktif' | 'verif' | 'transfer' | 'paid' | 'all';
 
 export default function Orders() {
-  const { account, refresh, loading } = useApp();
+  const { account, refresh } = useApp();
   const params = useLocalSearchParams<{ f?: string }>();
   const [filter, setFilter] = useState<Filter>('aktif');
   const [q, setQ] = useState('');
@@ -31,8 +32,22 @@ export default function Orders() {
   }, [account, filter, q]);
 
   return (
-    <Screen onRefresh={() => refresh()} refreshing={loading}>
+    <Screen onRefresh={() => refresh()}>
+      <View style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0 }]}>
+        <Ionicons name="search" size={18} color={C.muted} />
+        <TextInput
+          value={q}
+          onChangeText={setQ}
+          placeholder="Cari nama, WA, kamar, invoice..."
+          placeholderTextColor="#94A39B"
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          style={{ flex: 1, fontSize: 16, color: C.ink, minHeight: 46 }}
+        />
+      </View>
       <Chips<Filter>
+        scroll
         value={filter}
         onChange={setFilter}
         options={[
@@ -43,39 +58,37 @@ export default function Orders() {
           { value: 'all', label: 'Semua' },
         ]}
       />
-      <Field
-        label="Cari pesanan"
-        value={q}
-        onChangeText={setQ}
-        placeholder="Nama, WA, kamar, invoice..."
-        autoCapitalize="none"
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-      />
       {q.trim() ? (
         <P muted size={13}>
           {list.length} pesanan cocok
         </P>
       ) : null}
-      {list.length === 0 ? <Empty text="Tidak ada pesanan untuk filter ini." /> : null}
-      {list.map((o) => (
-        <Card key={o.invoiceId} onPress={() => router.push(`/order/${o.invoiceId}`)}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <P bold>
-              Kamar {padRoom(o.room)} · {o.name}
-            </P>
-            <Badge text={orderStatusLabel(o.status)} tone={orderTone(o.status)} />
-          </Row>
-          <View style={{ gap: 2 }}>
-            <P muted size={13}>
-              {o.invoiceId} · {o.months} bln · {o.payType}
-            </P>
-            <P size={13}>
-              Bayar {formatRp(o.payAmount)} dari {formatRp(o.totalAmount)}
-            </P>
-          </View>
-        </Card>
-      ))}
+      {list.length === 0 ? <Empty icon="receipt-outline" text="Tidak ada pesanan untuk filter ini." /> : null}
+      {list.map((o) => {
+        const tone = orderTone(o.status);
+        return (
+          <Card key={o.invoiceId} onPress={() => router.push(`/order/${o.invoiceId}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            <IconBubble name={o.status === 'WAITING_VERIFICATION' ? 'receipt' : o.status === 'PAID' ? 'checkmark-circle' : 'time'} tone={tone} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <P bold numberOfLines={1} style={{ flex: 1 }}>
+                  {o.name}
+                </P>
+                <Badge text={`Kamar ${padRoom(o.room)}`} tone="soft" />
+              </Row>
+              <P size={13} muted numberOfLines={1}>
+                {o.invoiceId} · {o.months} bln · {o.payType}
+              </P>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <P size={14} bold color={C.accent}>
+                  {formatRp(o.payAmount)}
+                </P>
+                <Badge text={orderStatusLabel(o.status)} tone={tone} />
+              </Row>
+            </View>
+          </Card>
+        );
+      })}
     </Screen>
   );
 }

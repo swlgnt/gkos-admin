@@ -98,6 +98,7 @@ export default function RoomDetail() {
             {r.phone ? (
               <Btn
                 style={{ flex: 1 }}
+                icon="logo-whatsapp"
                 title="WA dari HP"
                 onPress={() => Linking.openURL(waToNumberUrl(r.phone, buildAdminTenantWaMessage(r, tenant, 'auto', account?.settings)))}
               />
@@ -105,6 +106,7 @@ export default function RoomDetail() {
             <Btn
               style={{ flex: 1 }}
               tone="quiet"
+              icon="paper-plane-outline"
               title="WA Bot + PDF"
               busy={busy === 'bot'}
               onPress={() =>
@@ -116,14 +118,16 @@ export default function RoomDetail() {
             <Btn
               style={{ flex: 1 }}
               tone="quiet"
+              icon="mail-outline"
               title="Kirim email invoice"
               busy={busy === 'mail'}
               onPress={() => run('mail', 'Email invoice terkirim.', 'sendRoomInvoice', r.number, waMode, '', r.months)}
             />
-            {r.phone ? <Btn style={{ flex: 1 }} tone="quiet" title="Telepon" onPress={() => Linking.openURL(`tel:${r.phone.replace(/[^\d+]/g, '')}`)} /> : null}
+            {r.phone ? <Btn style={{ flex: 1 }} tone="quiet" icon="call-outline" title="Telepon" onPress={() => Linking.openURL(`tel:${r.phone.replace(/[^\d+]/g, '')}`)} /> : null}
           </Row>
           <Btn
             tone="quiet"
+            icon="wallet-outline"
             title="Catat pembayaran masuk"
             onPress={() =>
               router.push({
@@ -135,10 +139,14 @@ export default function RoomDetail() {
         </>
       ) : null}
 
+      {r.status !== 'Kosong' ? (
+        <Btn tone="quiet" icon="chatbox-ellipses-outline" title="Template WA kamar ini" onPress={() => router.push({ pathname: '/templates', params: { room: String(r.number) } })} />
+      ) : null}
+
       <H2>Ubah data</H2>
-      <Btn tone="quiet" title="Ubah data kamar" onPress={() => setMode('edit')} />
-      {r.status !== 'Kosong' ? <Btn tone="danger" title="Penghuni keluar (kosongkan kamar)" onPress={() => setMode('checkout')} /> : null}
-      <Btn tone="quiet" title="Lapor perbaikan kamar ini" onPress={() => router.push({ pathname: '/repair/[id]', params: { id: 'baru', room: String(r.number) } })} />
+      <Btn tone="quiet" icon="create-outline" title="Ubah data kamar" onPress={() => setMode('edit')} />
+      {r.status !== 'Kosong' ? <Btn tone="danger" icon="exit-outline" title="Penghuni keluar (kosongkan kamar)" onPress={() => setMode('checkout')} /> : null}
+      <Btn tone="quiet" icon="construct-outline" title="Lapor perbaikan kamar ini" onPress={() => router.push({ pathname: '/repair/[id]', params: { id: 'baru', room: String(r.number) } })} />
     </Screen>
   );
 }

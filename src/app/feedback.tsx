@@ -6,12 +6,12 @@ type Filter = 'Baru' | 'all';
 const STATUSES = ['Baru', 'Dibaca', 'Ditindaklanjuti'] as const;
 
 export default function Feedback() {
-  const { account, act, refresh, loading } = useApp();
+  const { account, act, refresh } = useApp();
   const [filter, setFilter] = useState<Filter>('Baru');
   const list = (account?.feedbacks || []).filter((f) => filter === 'all' || f.status === 'Baru');
 
   return (
-    <Screen onRefresh={() => refresh()} refreshing={loading}>
+    <Screen onRefresh={() => refresh()}>
       <Chips<Filter>
         value={filter}
         onChange={setFilter}

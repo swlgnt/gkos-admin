@@ -7,7 +7,7 @@ import { formatRp, padRoom } from '../shared/format';
 type Filter = 'open' | 'done' | 'all';
 
 export default function Repairs() {
-  const { account, refresh, loading } = useApp();
+  const { account, refresh } = useApp();
   const [filter, setFilter] = useState<Filter>('open');
   const list = useMemo(
     () =>
@@ -19,7 +19,7 @@ export default function Repairs() {
     .reduce((n, r) => n + (Number(r.cost) || 0), 0);
 
   return (
-    <Screen onRefresh={() => refresh()} refreshing={loading}>
+    <Screen onRefresh={() => refresh()}>
       <Btn title="+ Lapor perbaikan" onPress={() => router.push('/repair/baru')} />
       <Chips<Filter>
         value={filter}

@@ -3,7 +3,7 @@
     "name": "G Kost Admin",
     "slug": "gkos-admin",
     "scheme": "gkosadmin",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,14 +13,18 @@
       "buildNumber": "1",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Face ID dipakai untuk membuka aplikasi G Kost Admin.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": [
+          "altstore",
+          "whatsapp"
+        ]
       }
     },
     "android": {
       "package": "id.gkost.admin",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0D4A38",
+        "backgroundColor": "#0F3D2E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -46,7 +50,7 @@
         "expo-notifications",
         {
           "enableRemoteNotifications": false,
-          "color": "#0D4A38"
+          "color": "#0F3D2E"
         }
       ],
       [

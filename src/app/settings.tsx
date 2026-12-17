@@ -1,14 +1,15 @@
-import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { Badge, Btn, Card, H2, KeyVal, P, Row, Screen, SwitchRow } from '../components/ui';
 import { API_BASE, backendIsOutdated } from '../lib/api';
 import { DEFAULT_PREFS, getNotifyPrefs, runPulse, setNotifyPrefs, setupNotifications, type NotifyPrefs } from '../lib/notify';
 import { useApp } from '../lib/store';
+import { currentVersionLabel } from '../lib/update';
 import type { AdminDeviceRecord } from '../shared/types';
 
 export default function Settings() {
-  const { email, call, logout, setPhase, toast, pulse } = useApp();
+  const { email, adminName, call, logout, setPhase, toast, pulse } = useApp();
   const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
   const [devices, setDevices] = useState<AdminDeviceRecord[] | null>(null);
   const [busy, setBusy] = useState('');
@@ -77,11 +78,14 @@ export default function Settings() {
   return (
     <Screen>
       <Card>
+        <KeyVal k="Nama" v={adminName || '-'} />
         <KeyVal k="Akun" v={email || '-'} />
-        <KeyVal k="Versi aplikasi" v={Constants.expoConfig?.version || '-'} />
+        <KeyVal k="Versi aplikasi" v={currentVersionLabel()} />
         <KeyVal k="Versi backend" v={pulse?.version || '-'} />
         {pulse && backendIsOutdated(pulse.version) ? <Badge text="Backend perlu diperbarui" tone="rose" /> : null}
       </Card>
+
+      <Btn tone="quiet" icon="cloud-download-outline" title="Cek pembaruan aplikasi" onPress={() => router.push('/update')} />
 
       <H2>Notifikasi</H2>
       <Card>

@@ -88,3 +88,54 @@ test('shared order search still precise', () => {
   assert.equal(orderMatchesSearch(o, '1'), false);
   assert.equal(orderMatchesSearch(o, '6281355'), true);
 });
+
+import { categoryBreakdown, financeMonths, monthlySeries, rpShort } from '../src/lib/derive';
+import { buildPaymentPlanReminderMessage, GROUP_SHORTCUT_TEMPLATES } from '../src/shared/waTemplates';
+import { groupContext } from '../src/lib/templates';
+
+const accFin = {
+  role: 'admin',
+  email: 'a@b.c',
+  rooms: [],
+  finances: [
+    { id: '1', date: '2026-10-03', type: 'Pemasukan', category: 'Sewa kamar', room: 1, party: '', amount: 700000, method: 'Transfer', notes: '' },
+    { id: '2', date: '2026-11-05', type: 'Pengeluaran', category: 'Listrik', room: '', party: '', amount: 250000, method: 'Transfer', notes: '' },
+    { id: '3', date: '2026-11-07', type: 'Pemasukan', category: 'Sewa kamar', room: 2, party: '', amount: 450000, method: 'Transfer', notes: '' },
+    { id: '4', date: '2026-11-20', type: 'Pengeluaran', category: 'Wifi', room: '', party: '', amount: 300000, method: 'Transfer', notes: '' },
+  ],
+} as unknown as AccountPayload;
+
+test('summary for all months and month list', () => {
+  const all = monthSummary(accFin, 'all');
+  assert.equal(all.income, 1150000);
+  assert.equal(all.expense, 550000);
+  assert.deepEqual(financeMonths(accFin, '2026-12'), ['2026-12', '2026-11', '2026-10']);
+});
+
+test('chart series oldest first with zero months kept', () => {
+  const s = monthlySeries(accFin, ['2026-12', '2026-11', '2026-10']);
+  assert.deepEqual(s.map((p) => p.month), ['2026-10', '2026-11', '2026-12']);
+  assert.deepEqual(s.at(1), { month: '2026-11', income: 450000, expense: 550000 });
+  assert.equal(s.at(2)?.income, 0);
+  assert.equal(categoryBreakdown(accFin, '2026-11', 'Pengeluaran').at(0)?.category, 'Wifi');
+  assert.equal(rpShort(1250000), '1,3 jt');
+  assert.equal(rpShort(850000), '850 rb');
+});
+
+test('payment plan reminder follows the room dates', () => {
+  const r = room(5, { start: '2026-12-16', end: '2027-01-16', deposit: 0 });
+  const t = buildPaymentPlanReminderMessage(r, { paymentGraceDays: 7 } as never);
+  assert.match(t, /mulai tanggal 16 bulan ini/);
+  assert.match(t, /\(tanggal 23\)/);
+  assert.match(t, /Mulai tanggal 24, dikenakan denda Rp20\.000\/hari/);
+  assert.match(t, /Rp50\.000\/hari/);
+  const late = buildPaymentPlanReminderMessage(room(6, { start: '2026-12-28', end: '2027-01-28', deposit: 0 }), { paymentGraceDays: 7 } as never);
+  assert.match(late, /\(tanggal 4 Januari\)/);
+});
+
+test('every group template builds with app data', () => {
+  const ctx = groupContext(accFin);
+  assert.ok(GROUP_SHORTCUT_TEMPLATES.filter((t) => t.zone === 'tenant').length >= 9);
+  assert.ok(GROUP_SHORTCUT_TEMPLATES.filter((t) => t.zone === 'admin').length >= 6);
+  for (const t of GROUP_SHORTCUT_TEMPLATES) assert.ok(t.build(ctx).length > 40, t.id);
+});

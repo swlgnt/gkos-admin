@@ -1,8 +1,8 @@
 import * as Device from 'expo-device';
 import * as Haptics from 'expo-haptics';
 import * as LocalAuthentication from 'expo-local-authentication';
-import React, { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rpc } from '../lib/api';
 import { setupNotifications } from '../lib/notify';
@@ -15,7 +15,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <SafeAreaView style={a.shell}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={a.inner}>
         <View style={a.brand}>
-          <Text style={a.logo}>G</Text>
+          <Image source={require('../../assets/icon.png')} style={a.logo} />
           <Text style={a.brandText}>G Kost Admin</Text>
         </View>
         {children}
@@ -32,18 +32,32 @@ export function LoginView() {
   const [code, setCode] = useState('');
   const [masked, setMasked] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const requestCode = async () => {
     const id = ident.trim();
     if (!id) return;
     setBusy(true);
     try {
-      const res = await rpc<{ notFound?: boolean; masked?: string; channel?: string; message?: string }>('requestCode', id);
-      if (res?.notFound) {
-        toast(res.message || 'Email atau nomor WA belum terdaftar.', true);
+      const res = await rpc<{
+        registered?: boolean;
+        statusReason?: 'inactive' | 'not_registered';
+        throttled?: boolean;
+        channel?: 'whatsapp' | 'email';
+        maskedTarget?: string;
+        whatsapp?: string;
+      }>('requestCode', id);
+      if (!res || res.registered === false) {
+        setNotice(
+          res?.statusReason === 'inactive'
+            ? 'Akun ini sudah nonaktif. Minta admin utama mengaktifkannya lagi di panel web (Pengguna).'
+            : 'Email atau nomor WhatsApp ini belum terdaftar sebagai admin G Kost. Periksa penulisannya, atau minta admin utama menambahkannya di panel web (Pengguna, peran Admin).'
+        );
         return;
       }
-      setMasked(`${res?.channel === 'whatsapp' ? 'WhatsApp' : 'email'} ${res?.masked || id}`);
+      setNotice('');
+      setMasked(`${res.channel === 'whatsapp' ? 'WhatsApp' : 'email'} ${res.maskedTarget || id}`);
+      if (res.throttled) toast('Kode sebelumnya masih berlaku. Cek WhatsApp/email Anda, atau tunggu sebentar untuk kirim ulang.');
       setStep('otp');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal mengirim kode.', true);
@@ -69,9 +83,9 @@ export function LoginView() {
         throw new Error('Aplikasi ini khusus admin G Kost.');
       }
       const deviceName = Device.deviceName || Device.modelName || (Platform.OS === 'ios' ? 'iPhone' : 'HP Android');
-      let reg: { deviceToken: string; email: string };
+      let reg: { deviceToken: string; email: string; name?: string };
       try {
-        reg = await rpc<{ deviceToken: string; email: string }>('registerAdminDevice', res.token, {
+        reg = await rpc<{ deviceToken: string; email: string; name?: string }>('registerAdminDevice', res.token, {
           name: deviceName,
           platform: Platform.OS,
         });
@@ -82,8 +96,8 @@ export function LoginView() {
         }
         throw err;
       }
-      await saveDevice(reg.deviceToken, reg.email);
-      await signedIn(reg.email);
+      await saveDevice(reg.deviceToken, reg.email, reg.name || '');
+      await signedIn(reg.email, reg.name || '');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Kode salah atau kedaluwarsa.', true);
     } finally {
@@ -100,7 +114,10 @@ export function LoginView() {
           <Field
             label="Email atau nomor WhatsApp admin"
             value={ident}
-            onChangeText={setIdent}
+            onChangeText={(v) => {
+              setIdent(v);
+              if (notice) setNotice('');
+            }}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -108,6 +125,11 @@ export function LoginView() {
             returnKeyType="send"
             onSubmitEditing={requestCode}
           />
+          {notice ? (
+            <View style={a.notice}>
+              <Text style={a.noticeText}>{notice}</Text>
+            </View>
+          ) : null}
           <Btn title="Kirim kode OTP" onPress={requestCode} busy={busy} />
         </View>
       ) : (
@@ -206,8 +228,12 @@ export function LockView() {
   const { setPhase, logout, toast, email } = useApp();
   const [value, setValue] = useState('');
   const [bioLabel, setBioLabel] = useState('');
+  const prompting = useRef(false);
+  const autoTried = useRef(false);
 
   const unlockBio = useCallback(async () => {
+    if (prompting.current || AppState.currentState !== 'active') return;
+    prompting.current = true;
     try {
       const has = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
       if (!has) return;
@@ -222,6 +248,8 @@ export function LockView() {
       }
     } catch {
       // fall back to PIN
+    } finally {
+      prompting.current = false;
     }
   }, [setPhase]);
 
@@ -237,7 +265,10 @@ export function LockView() {
           ? 'Sidik jari'
           : ''
       );
-      unlockBio();
+      if (!autoTried.current) {
+        autoTried.current = true;
+        unlockBio();
+      }
     })();
   }, [unlockBio]);
 
@@ -276,20 +307,11 @@ const a = StyleSheet.create({
   shell: { flex: 1, backgroundColor: C.bg },
   inner: { flex: 1, padding: 24, justifyContent: 'center', gap: 24 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center' },
-  logo: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: C.accent,
-    color: '#FFF',
-    fontSize: 24,
-    fontWeight: '800',
-    textAlign: 'center',
-    lineHeight: 44,
-    overflow: 'hidden',
-  },
-  brandText: { fontSize: 18, fontWeight: '800', color: C.ink },
+  logo: { width: 52, height: 52, borderRadius: 14 },
+  brandText: { fontSize: 20, fontWeight: '800', color: C.accent },
   form: { gap: 14, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  notice: { backgroundColor: C.amberSoft, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#FCD34D' },
+  noticeText: { color: '#78350F', fontSize: 14, lineHeight: 20 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
   dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: C.accent },
   dotOn: { backgroundColor: C.accent },

@@ -48,9 +48,10 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: C.surface },
+            headerStyle: { backgroundColor: C.bg },
+            headerShadowVisible: false,
             headerTintColor: C.accent,
-            headerTitleStyle: { color: C.ink, fontWeight: '700' },
+            headerTitleStyle: { color: C.ink, fontWeight: '800' },
             contentStyle: { backgroundColor: C.bg },
             headerBackTitle: 'Kembali',
           }}
@@ -65,6 +66,8 @@ export default function RootLayout() {
           <Stack.Screen name="announce" options={{ title: 'Pengumuman grup' }} />
           <Stack.Screen name="feedback" options={{ title: 'Kritik & saran' }} />
           <Stack.Screen name="settings" options={{ title: 'Pengaturan aplikasi' }} />
+          <Stack.Screen name="templates" options={{ title: 'Template WA' }} />
+          <Stack.Screen name="update" options={{ title: 'Pembaruan aplikasi' }} />
         </Stack>
         <Gate />
         <ToastHost />

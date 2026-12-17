@@ -1,5 +1,6 @@
 import { calcBilling, computeRoomDocState, formatMgmRewardText } from './billing';
 import {
+  addDaysIso,
   BRAND_FULL,
   BRAND_SHORT,
   DEFAULT_PORTAL_VERCEL,
@@ -116,6 +117,58 @@ export function buildAdminTenantWaMessage(
     pdfBlock +
     `\n\nRekening resmi transfer:\n${banks}${noteBlock}\n\n${fraud}\n\n` +
     `Setelah transfer, mohon kirim bukti transfer ke *WA Admin* (${adminWa}) atau unggah lewat menu *Kamar saya* di ${portal} ya Kak.\n\nTerimakasih 🙏 😊`
+  );
+}
+
+const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+/** "tanggal 16" bila masih di bulan acuan, "tanggal 2 Januari" bila sudah lewat ke bulan lain. */
+function tanggalLabel(iso: string, refIso: string): string {
+  const d = Number(iso.slice(8, 10));
+  if (iso.slice(0, 7) === refIso.slice(0, 7)) return `tanggal ${d}`;
+  return `tanggal ${d} ${MONTHS_ID.at(Number(iso.slice(5, 7)) - 1) || ''}`.trim();
+}
+
+/** Rp tanpa spasi, contoh Rp20.000 (sesuai gaya pesan pengelola). */
+function rpTight(n: number): string {
+  return `Rp${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+}
+
+export interface PaymentPlanTerms {
+  /** Denda keterlambatan per hari (Rp). */
+  lateFeePerDay?: number;
+  /** Tarif harian bila pindah sebelum melunasi sewa bulanan (Rp). */
+  dailyRate?: number;
+}
+
+/**
+ * Balasan setelah penghuni konfirmasi akan membayar: menanyakan tanggal rencana bayar dan
+ * mengingatkan tata tertib (jatuh tempo, toleransi, denda, tarif harian) sesuai kondisi kamar.
+ * Tanggal acuan = awal periode yang sedang ditagih (awal sewa bila belum lunas, awal periode
+ * berikutnya bila periode berjalan sudah lunas).
+ */
+export function buildPaymentPlanReminderMessage(
+  r: RoomRecord,
+  settings?: AdminSettings | null,
+  terms: PaymentPlanTerms = {}
+): string {
+  const lead = Number(settings?.renewalLeadDays || 10);
+  const grace = Number(settings?.paymentGraceDays || 7);
+  const lateFee = Number(terms.lateFeePerDay ?? 20000);
+  const daily = Number(terms.dailyRate ?? 50000);
+  const ds = computeRoomDocState(r, lead, grace);
+  const anchor = (ds.isPaid ? ds.renewalStart : r.start) || r.start || todayWibIso();
+  const day = Number(anchor.slice(8, 10));
+  const graceEnd = addDaysIso(anchor, grace);
+  const feeStart = addDaysIso(anchor, grace + 1);
+  return (
+    'Baik Kak, terima kasih sudah konfirmasi sebelumnya. Kira-kira rencana pembayarannya di tanggal berapa nggih?\n\n' +
+    'Sebagai pengingat ringan sesuai tata tertib kos kita:\n' +
+    `• Masa sewa: Tetap terhitung mulai ${tanggalLabel(anchor, anchor)} bulan ini (jatuh tempo bulan depan tetap tanggal ${day}, tidak mundur mengikuti tanggal bayar).\n` +
+    `• Batas toleransi keterlambatan: Maksimal ${grace} hari setelah jatuh tempo (${tanggalLabel(graceEnd, anchor)}).\n` +
+    `• Denda keterlambatan: Mulai ${tanggalLabel(feeStart, anchor)}, dikenakan denda ${rpTight(lateFee)}/hari (di luar biaya sewa bulanan).\n` +
+    `• Batal perpanjang / pindah sebelum lunas: Jika sebelum melunasi sewa bulanan ternyata memutuskan pindah, masa tinggal sejak ${tanggalLabel(anchor, anchor)} hingga hari check-out akan dihitung sebagai biaya sewa harian sebesar ${rpTight(daily)}/hari (menggantikan tagihan bulanan).\n\n` +
+    'Terima kasih atas perhatian dan kerja samanya ya, Kak 🙏'
   );
 }
 

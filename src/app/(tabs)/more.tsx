@@ -1,42 +1,59 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import React from 'react';
-import { Linking } from 'react-native';
-import { Badge, Card, P, Row, Screen } from '../../components/ui';
+import { Linking, View } from 'react-native';
+import { Badge, H2, ListItem, P, Screen } from '../../components/ui';
 import { API_BASE } from '../../lib/api';
 import { useApp } from '../../lib/store';
-
-function Item({ title, desc, href, badge }: { title: string; desc: string; href: Href; badge?: number }) {
-  return (
-    <Card onPress={() => router.push(href)}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <P bold>{title}</P>
-        {badge ? <Badge text={String(badge)} tone="amber" /> : null}
-      </Row>
-      <P muted size={13}>
-        {desc}
-      </P>
-    </Card>
-  );
-}
+import { currentVersionLabel, openUpdate } from '../../lib/update';
 
 export default function More() {
-  const { account } = useApp();
+  const { account, update } = useApp();
   const fbNew = (account?.feedbacks || []).filter((f) => f.status === 'Baru').length;
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
   return (
     <Screen>
-      <Item title="Catat keuangan" desc="Pemasukan atau pengeluaran, langsung masuk Buku Besar." href="/finance-new" />
-      <Item title="Laporan perbaikan" desc="Keran, AC, lampu, dan perbaikan lain beserta biayanya." href="/repairs" badge={repairsOpen} />
-      <Item title="Kalender hunian" desc="Kapan tiap kamar terisi, kosong, dan siapa yang akan keluar." href="/calendar" />
-      <Item title="Pengumuman grup WA" desc="Kirim info ke grup penghuni atau grup admin lewat Fonnte." href="/announce" />
-      <Item title="Kritik & saran" desc="Masukan anonim dari penghuni." href="/feedback" badge={fbNew} />
-      <Item title="Pengaturan aplikasi" desc="Notifikasi, PIN, perangkat terdaftar, keluar." href="/settings" />
-      <Card onPress={() => Linking.openURL(`${API_BASE}/admin`)}>
-        <P bold>Buka panel admin web</P>
-        <P muted size={13}>
-          Untuk pengaturan lengkap: Sale, promo, tema, bot, pengguna, dan buku besar.
+      {update ? (
+        <ListItem
+          icon="cloud-download-outline"
+          tone="violet"
+          title={`Pembaruan tersedia: ${update.version} (build ${update.build})`}
+          subtitle="Ketuk untuk memperbarui"
+          onPress={() => openUpdate(update)}
+        />
+      ) : null}
+
+      <H2>Pesan & pengumuman</H2>
+      <ListItem icon="logo-whatsapp" tone="green" title="Template WA" subtitle="Semua template dari web, sesuai kondisi kamar. Pratinjau lalu salin." onPress={() => router.push('/templates')} />
+      <ListItem icon="megaphone-outline" tone="amber" title="Pengumuman grup WA" subtitle="Kirim ke Grup Penghuni atau Grup Admin lewat bot." onPress={() => router.push('/announce')} />
+      <ListItem
+        icon="chatbubble-ellipses-outline"
+        tone="sky"
+        title="Kritik & saran"
+        subtitle="Masukan anonim dari penghuni."
+        right={fbNew ? <Badge text={String(fbNew)} tone="amber" /> : undefined}
+        onPress={() => router.push('/feedback')}
+      />
+
+      <H2>Pengelolaan</H2>
+      <ListItem icon="wallet-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
+      <ListItem
+        icon="construct-outline"
+        tone="sky"
+        title="Laporan perbaikan"
+        subtitle="Kerusakan kamar & biaya perbaikan."
+        right={repairsOpen ? <Badge text={String(repairsOpen)} tone="amber" /> : undefined}
+        onPress={() => router.push('/repairs')}
+      />
+      <ListItem icon="calendar-outline" tone="violet" title="Kalender hunian" subtitle="Kapan kamar terisi, kosong, dan siapa yang keluar." onPress={() => router.push('/calendar')} />
+
+      <H2>Aplikasi</H2>
+      <ListItem icon="settings-outline" tone="soft" title="Pengaturan aplikasi" subtitle="Notifikasi, PIN, perangkat, pembaruan." onPress={() => router.push('/settings')} />
+      <ListItem icon="desktop-outline" tone="soft" title="Panel admin web" subtitle="Sale, promo, tema, bot, pengguna, buku besar." onPress={() => Linking.openURL(`${API_BASE}/admin`)} />
+      <View style={{ alignItems: 'center', paddingTop: 6 }}>
+        <P muted size={12}>
+          G Kost Admin {currentVersionLabel()}
         </P>
-      </Card>
+      </View>
     </Screen>
   );
 }

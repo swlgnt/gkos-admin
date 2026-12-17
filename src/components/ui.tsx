@@ -1,6 +1,9 @@
-import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,74 +13,167 @@ import {
   TextInput,
   View,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../lib/store';
 
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+/** Warna mengikuti web griyakos.vercel.app (theme #0f3d2e). */
 export const C = {
-  bg: '#F4F1EA',
+  bg: '#F3F6F2',
   surface: '#FFFFFF',
-  soft: '#EEF2EE',
-  line: '#DCE2DC',
-  ink: '#16231E',
-  muted: '#5B6B63',
-  accent: '#0D4A38',
-  accentSoft: '#DCEBE4',
+  soft: '#EDF3EF',
+  line: '#E1E8E3',
+  ink: '#10231B',
+  muted: '#5E7068',
+  accent: '#0F3D2E',
+  accent2: '#1F6B4F',
+  mint: '#A7F3D0',
+  mintSoft: '#ECFDF5',
+  accentSoft: '#DDEFE6',
   amber: '#B45309',
   amberSoft: '#FEF3C7',
-  rose: '#B91C1C',
-  roseSoft: '#FEE2E2',
+  rose: '#BE123C',
+  roseSoft: '#FFE4E6',
   sky: '#0369A1',
   skySoft: '#E0F2FE',
+  violet: '#6D28D9',
+  violetSoft: '#EDE9FE',
 };
 
+export const shadow: ViewStyle = Platform.select({
+  ios: { shadowColor: '#0F3D2E', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  default: { elevation: 2 },
+}) as ViewStyle;
+
+/**
+ * Scrolling page. The pull-to-refresh spinner only shows while the user is pulling,
+ * never for background refreshes (that caused the stuck spinner on iOS).
+ */
 export function Screen({
   children,
   onRefresh,
-  refreshing = false,
   scroll = true,
+  padded = true,
 }: {
   children: React.ReactNode;
-  onRefresh?: () => void;
-  refreshing?: boolean;
+  onRefresh?: () => unknown;
   scroll?: boolean;
+  padded?: boolean;
 }) {
+  const [pulling, setPulling] = useState(false);
+  const pull = useCallback(async () => {
+    if (!onRefresh) return;
+    setPulling(true);
+    try {
+      await onRefresh();
+    } finally {
+      setPulling(false);
+    }
+  }, [onRefresh]);
   if (!scroll) return <View style={s.screen}>{children}</View>;
   return (
     <ScrollView
       style={s.screen}
-      contentContainerStyle={s.content}
+      contentContainerStyle={padded ? s.content : { paddingBottom: 40 }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.accent} /> : undefined}
+      refreshControl={onRefresh ? <RefreshControl refreshing={pulling} onRefresh={pull} tintColor={C.accent} colors={[C.accent]} /> : undefined}
     >
       {children}
     </ScrollView>
   );
 }
 
-export function Card({ children, style, onPress }: { children: React.ReactNode; style?: ViewStyle; onPress?: () => void }) {
+export function Card({ children, style, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void }) {
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85 }]}>
+      <Pressable onPress={onPress} style={({ pressed }) => [s.card, shadow, style, pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] }]}>
         {children}
       </Pressable>
     );
   }
-  return <View style={[s.card, style]}>{children}</View>;
+  return <View style={[s.card, shadow, style]}>{children}</View>;
 }
 
-export function H1({ children }: { children: React.ReactNode }) {
-  return <Text style={s.h1}>{children}</Text>;
+export function Hero({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+  return (
+    <LinearGradient colors={['#0F3D2E', '#1F6B4F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, style]}>
+      {children}
+    </LinearGradient>
+  );
 }
-export function H2({ children }: { children: React.ReactNode }) {
-  return <Text style={s.h2}>{children}</Text>;
+
+export function H1({ children, color }: { children: React.ReactNode; color?: string }) {
+  return <Text style={[s.h1, color ? { color } : null]}>{children}</Text>;
 }
-export function P({ children, muted, bold, size }: { children: React.ReactNode; muted?: boolean; bold?: boolean; size?: number }) {
-  return <Text style={[s.p, muted && { color: C.muted }, bold && { fontWeight: '700' }, size ? { fontSize: size } : null]}>{children}</Text>;
+export function H2({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <View style={s.h2row}>
+      <Text style={s.h2}>{children}</Text>
+      {action}
+    </View>
+  );
+}
+export function P({
+  children,
+  muted,
+  bold,
+  size,
+  color,
+  style,
+  numberOfLines,
+  selectable,
+}: {
+  children: React.ReactNode;
+  muted?: boolean;
+  bold?: boolean;
+  size?: number;
+  color?: string;
+  style?: TextStyle;
+  numberOfLines?: number;
+  selectable?: boolean;
+}) {
+  return (
+    <Text
+      numberOfLines={numberOfLines}
+      selectable={selectable}
+      style={[
+        s.p,
+        muted && { color: C.muted },
+        bold && { fontWeight: '700' },
+        size ? { fontSize: size, lineHeight: Math.round(size * 1.3) } : null,
+        color ? { color } : null,
+        style,
+      ]}
+    >
+      {children}
+    </Text>
+  );
 }
 export function Label({ children }: { children: React.ReactNode }) {
   return <Text style={s.label}>{children}</Text>;
+}
+
+export type Tone5 = 'soft' | 'green' | 'amber' | 'rose' | 'sky' | 'violet';
+const TONES: Record<Tone5, [string, string]> = {
+  soft: [C.soft, C.muted],
+  green: [C.accentSoft, C.accent],
+  amber: [C.amberSoft, C.amber],
+  rose: [C.roseSoft, C.rose],
+  sky: [C.skySoft, C.sky],
+  violet: [C.violetSoft, C.violet],
+};
+
+export function IconBubble({ name, tone = 'green', size = 40 }: { name: IconName; tone?: Tone5; size?: number }) {
+  const [bg, fg] = TONES[tone];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2.6, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={name} size={size * 0.5} color={fg} />
+    </View>
+  );
 }
 
 type Tone = 'primary' | 'quiet' | 'danger';
@@ -88,6 +184,7 @@ export function Btn({
   disabled,
   busy,
   small,
+  icon,
   style,
 }: {
   title: string;
@@ -96,10 +193,11 @@ export function Btn({
   disabled?: boolean;
   busy?: boolean;
   small?: boolean;
+  icon?: IconName;
   style?: ViewStyle;
 }) {
   const bg = tone === 'primary' ? C.accent : tone === 'danger' ? C.rose : C.surface;
-  const fg = tone === 'quiet' ? C.ink : '#FFFFFF';
+  const fg = tone === 'quiet' ? C.accent : '#FFFFFF';
   return (
     <Pressable
       accessibilityRole="button"
@@ -110,12 +208,69 @@ export function Btn({
         small && s.btnSmall,
         { backgroundColor: bg, borderColor: tone === 'quiet' ? C.line : bg },
         (disabled || busy) && { opacity: 0.5 },
-        pressed && { opacity: 0.8 },
+        pressed && { opacity: 0.82 },
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={[s.btnText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>}
+      {busy ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={s.btnInner}>
+          {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
+          <Text style={[s.btnText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>
+        </View>
+      )}
     </Pressable>
+  );
+}
+
+/** Square action tile with an icon, used for quick actions. */
+export function Tile({ icon, title, tone = 'green', onPress, badge }: { icon: IconName; title: string; tone?: Tone5; onPress: () => void; badge?: number }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [s.tile, shadow, pressed && { opacity: 0.85 }]}>
+      <IconBubble name={icon} tone={tone} size={42} />
+      <Text style={s.tileText} numberOfLines={2}>
+        {title}
+      </Text>
+      {badge ? (
+        <View style={s.tileBadge}>
+          <Text style={s.tileBadgeText}>{badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Row with icon, title, subtitle and chevron. */
+export function ListItem({
+  icon,
+  tone = 'green',
+  title,
+  subtitle,
+  right,
+  onPress,
+}: {
+  icon: IconName;
+  tone?: Tone5;
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+  onPress?: () => void;
+}) {
+  return (
+    <Card onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <IconBubble name={icon} tone={tone} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <P bold>{title}</P>
+        {subtitle ? (
+          <P muted size={13}>
+            {subtitle}
+          </P>
+        ) : null}
+      </View>
+      {right}
+      {onPress ? <Ionicons name="chevron-forward" size={18} color={C.muted} /> : null}
+    </Card>
   );
 }
 
@@ -123,7 +278,7 @@ export function Field({ label, style, ...rest }: TextInputProps & { label: strin
   return (
     <View style={{ gap: 6 }}>
       <Label>{label}</Label>
-      <TextInput placeholderTextColor="#94A39B" style={[s.input, rest.multiline && { minHeight: 90, textAlignVertical: 'top' }, style]} {...rest} />
+      <TextInput placeholderTextColor="#94A39B" style={[s.input, rest.multiline && { minHeight: 100, textAlignVertical: 'top' }, style]} {...rest} />
     </View>
   );
 }
@@ -132,34 +287,33 @@ export function Chips<T extends string>({
   options,
   value,
   onChange,
+  scroll,
 }: {
   options: { value: T; label: string }[];
   value: T;
   onChange: (v: T) => void;
+  scroll?: boolean;
 }) {
-  return (
-    <View style={s.chips}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, on && { backgroundColor: C.accent, borderColor: C.accent }]}>
-            <Text style={[s.chipText, on && { color: '#FFF' }]}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  const items = options.map((o) => {
+    const on = o.value === value;
+    return (
+      <Pressable key={o.value} onPress={() => onChange(o.value)} style={[s.chip, on && { backgroundColor: C.accent, borderColor: C.accent }]}>
+        <Text style={[s.chipText, on && { color: '#FFF' }]}>{o.label}</Text>
+      </Pressable>
+    );
+  });
+  if (scroll) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
+        {items}
+      </ScrollView>
+    );
+  }
+  return <View style={s.chips}>{items}</View>;
 }
 
-export function Badge({ text, tone = 'soft' }: { text: string; tone?: 'soft' | 'green' | 'amber' | 'rose' | 'sky' }) {
-  const map = {
-    soft: [C.soft, C.muted],
-    green: [C.accentSoft, C.accent],
-    amber: [C.amberSoft, C.amber],
-    rose: [C.roseSoft, C.rose],
-    sky: [C.skySoft, C.sky],
-  } as const;
-  const [bg, fg] = map[tone];
+export function Badge({ text, tone = 'soft' }: { text: string; tone?: Tone5 }) {
+  const [bg, fg] = TONES[tone];
   return (
     <View style={[s.badge, { backgroundColor: bg }]}>
       <Text style={[s.badgeText, { color: fg }]}>{text}</Text>
@@ -171,19 +325,22 @@ export function Row({ children, style }: { children: React.ReactNode; style?: Vi
   return <View style={[s.row, style]}>{children}</View>;
 }
 
-export function KeyVal({ k, v }: { k: string; v: React.ReactNode }) {
+export function KeyVal({ k, v, strong }: { k: string; v: React.ReactNode; strong?: boolean }) {
   return (
     <View style={s.kv}>
       <Text style={s.kvK}>{k}</Text>
-      <Text style={s.kvV}>{v}</Text>
+      <Text style={[s.kvV, strong && { fontSize: 15, color: C.accent }]}>{v}</Text>
     </View>
   );
 }
 
-export function Empty({ text }: { text: string }) {
+export function Empty({ text, icon = 'checkmark-circle-outline' }: { text: string; icon?: IconName }) {
   return (
-    <Card>
-      <P muted>{text}</P>
+    <Card style={{ alignItems: 'center', paddingVertical: 22 }}>
+      <Ionicons name={icon} size={28} color={C.muted} />
+      <P muted style={{ textAlign: 'center' }}>
+        {text}
+      </P>
     </Card>
   );
 }
@@ -194,7 +351,7 @@ export function SwitchRow({ label, value, onChange }: { label: string; value: bo
       <View style={{ flex: 1 }}>
         <P>{label}</P>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent, false: C.line }} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent2, false: C.line }} />
     </View>
   );
 }
@@ -206,6 +363,7 @@ export function ToastHost() {
     <SafeAreaView edges={['bottom']} style={s.toastWrap} pointerEvents="none">
       {toasts.map((t) => (
         <View key={t.id} style={[s.toast, t.error && { backgroundColor: C.rose }]}>
+          <Ionicons name={t.error ? 'alert-circle' : 'checkmark-circle'} size={18} color="#FFF" />
           <Text style={s.toastText}>{t.text}</Text>
         </View>
       ))}
@@ -216,17 +374,45 @@ export function ToastHost() {
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
-  card: { backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
-  h1: { fontSize: 22, fontWeight: '800', color: C.ink },
-  h2: { fontSize: 16, fontWeight: '700', color: C.ink },
+  card: { backgroundColor: C.surface, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
+  hero: { borderRadius: 22, padding: 18, gap: 10 },
+  h1: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: C.ink },
+  h2row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
+  h2: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: C.ink },
   p: { fontSize: 14, color: C.ink, lineHeight: 20 },
-  label: { fontSize: 13, fontWeight: '600', color: C.ink },
-  btn: { minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnSmall: { minHeight: 40, paddingHorizontal: 12 },
+  label: { fontSize: 13, fontWeight: '700', color: C.ink },
+  btn: { minHeight: 48, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  btnSmall: { minHeight: 40, paddingHorizontal: 12, borderRadius: 12 },
+  btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnText: { fontSize: 15, fontWeight: '700' },
+  tile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.line,
+    padding: 14,
+    gap: 10,
+    minHeight: 104,
+  },
+  tileText: { fontSize: 14, fontWeight: '700', color: C.ink },
+  tileBadge: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    backgroundColor: C.rose,
+    borderRadius: 999,
+    minWidth: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  tileBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '800' },
   input: {
     minHeight: 48,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: C.line,
     backgroundColor: C.surface,
@@ -236,15 +422,15 @@ export const s = StyleSheet.create({
     color: C.ink,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: 12, paddingVertical: 8 },
-  chipText: { fontSize: 13, fontWeight: '600', color: C.ink },
+  chip: { borderRadius: 999, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, paddingHorizontal: 14, paddingVertical: 8 },
+  chipText: { fontSize: 13, fontWeight: '700', color: C.ink },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontSize: 12, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 3 },
+  kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
   kvK: { fontSize: 13, color: C.muted, flexShrink: 0 },
-  kvV: { fontSize: 13, color: C.ink, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 70, alignItems: 'center', gap: 6, paddingHorizontal: 16 },
-  toast: { backgroundColor: C.ink, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, maxWidth: 520 },
-  toastText: { color: '#FFF', fontSize: 14 },
+  kvV: { fontSize: 13, color: C.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 74, alignItems: 'center', gap: 6, paddingHorizontal: 16 },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.ink, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, maxWidth: 520 },
+  toastText: { color: '#FFF', fontSize: 14, flexShrink: 1 },
 });

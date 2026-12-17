@@ -4,7 +4,8 @@ import { AppState, type AppStateStatus } from 'react-native';
 import type { AccountPayload } from '../shared/types';
 import { ApiError, isSessionError, rpc } from './api';
 import { resetSeen, runPulse, stopBackgroundPulse, type PulsePayload } from './notify';
-import { getDeviceEmail, getDeviceToken, getPin, wipeDevice } from './secure';
+import { getDeviceEmail, getDeviceName, getDeviceToken, getPin, wipeDevice } from './secure';
+import { fetchLatest, isNewer, notifyUpdateOnce, type LatestRelease } from './update';
 
 /** boot -> login -> setpin -> ready; locked whenever the app returns after 5 minutes away. */
 export type Phase = 'boot' | 'login' | 'setpin' | 'locked' | 'ready';
@@ -23,16 +24,21 @@ interface Ctx {
   phase: Phase;
   setPhase: (p: Phase) => void;
   email: string;
+  /** Display name of the signed-in admin (from Pengguna, else stored at login). */
+  adminName: string;
   account: AccountPayload | null;
   loading: boolean;
   lastSync: number;
   pulse: PulsePayload | null;
+  /** Newer app build published on the download page, if any. */
+  update: LatestRelease | null;
+  checkUpdate: () => Promise<LatestRelease | null>;
   refresh: (silent?: boolean) => Promise<AccountPayload | null>;
   /** Calls a token-first RPC with this device's token; handles revoked sessions. */
   call: <T = unknown>(fn: string, ...args: unknown[]) => Promise<T>;
   /** Call + refresh + toast, for buttons that change data. */
   act: (label: string, fn: string, ...args: unknown[]) => Promise<boolean>;
-  signedIn: (email: string) => Promise<void>;
+  signedIn: (email: string, name?: string) => Promise<void>;
   logout: (revokeOnServer?: boolean) => Promise<void>;
   toast: (text: string, error?: boolean) => void;
   toasts: Toast[];
@@ -43,10 +49,12 @@ const AppCtx = createContext<Ctx | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [phase, setPhase] = useState<Phase>('boot');
   const [email, setEmail] = useState('');
+  const [storedName, setStoredName] = useState('');
   const [account, setAccount] = useState<AccountPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastSync, setLastSync] = useState(0);
   const [pulse, setPulse] = useState<PulsePayload | null>(null);
+  const [update, setUpdate] = useState<LatestRelease | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const awayAt = useRef(0);
   const phaseRef = useRef<Phase>('boot');
@@ -135,8 +143,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [call, refresh, toast]
   );
 
-  const signedIn = useCallback(async (mail: string) => {
+  const signedIn = useCallback(async (mail: string, name = '') => {
     setEmail(mail);
+    setStoredName(name);
     await resetSeen();
     setPhase('setpin');
   }, []);
@@ -153,12 +162,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Boot: show cached data immediately ("akses cepat"), then lock screen.
   useEffect(() => {
     (async () => {
-      const [tok, mail, pin] = await Promise.all([getDeviceToken(), getDeviceEmail(), getPin()]);
+      const [tok, mail, pin, nm] = await Promise.all([getDeviceToken(), getDeviceEmail(), getPin(), getDeviceName()]);
       if (!tok) {
         setPhase('login');
         return;
       }
       setEmail(mail);
+      setStoredName(nm);
       try {
         const cached = JSON.parse((await AsyncStorage.getItem(CACHE_KEY)) || 'null') as { ts: number; acc: AccountPayload } | null;
         if (cached?.acc) {
@@ -172,6 +182,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
+  const checkUpdate = useCallback(async () => {
+    const latest = await fetchLatest();
+    const newer = isNewer(latest) ? latest : null;
+    setUpdate(newer);
+    if (newer) notifyUpdateOnce(newer).catch(() => {});
+    return latest;
+  }, []);
+
+  // Check for a newer app build when unlocked and every 6 hours while open.
+  useEffect(() => {
+    if (phase !== 'ready') return;
+    checkUpdate();
+    const id = setInterval(checkUpdate, 6 * 3600_000);
+    return () => clearInterval(id);
+  }, [phase, checkUpdate]);
+
   // Once unlocked: refresh data, check pulse now and every minute while open.
   useEffect(() => {
     if (phase !== 'ready') return;
@@ -181,20 +207,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(id);
   }, [phase, refresh, doPulse]);
 
-  // Auto-lock after 5 minutes in the background.
+  // Auto-lock after 5 minutes in the background. The timestamp is cleared on every return to
+  // 'active': the Face ID sheet itself makes iOS report inactive -> active, and a stale timestamp
+  // used to lock the app again right after a successful unlock (endless Face ID loop).
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (s: AppStateStatus) => {
-      if (s === 'background') awayAt.current = Date.now();
-      if (s === 'active' && phaseRef.current === 'ready' && awayAt.current && Date.now() - awayAt.current > LOCK_AFTER_MS) {
-        setPhase('locked');
+    const sub = AppState.addEventListener('change', (st: AppStateStatus) => {
+      if (st === 'background') {
+        awayAt.current = Date.now();
+        return;
+      }
+      if (st === 'active') {
+        const away = awayAt.current;
+        awayAt.current = 0;
+        if (away && phaseRef.current === 'ready' && Date.now() - away > LOCK_AFTER_MS) setPhase('locked');
       }
     });
     return () => sub.remove();
   }, []);
 
+  const me = (account?.users || []).find((u) => u.email === email);
+  const adminName = (me && me.name) || storedName || '';
+
   return (
     <AppCtx.Provider
-      value={{ phase, setPhase, email, account, loading, lastSync, pulse, refresh, call, act, signedIn, logout, toast, toasts }}
+      value={{ phase, setPhase, email, adminName, account, loading, lastSync, pulse, update, checkUpdate, refresh, call, act, signedIn, logout, toast, toasts }}
     >
       {children}
     </AppCtx.Provider>

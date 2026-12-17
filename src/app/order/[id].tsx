@@ -86,15 +86,16 @@ export default function OrderDetail() {
         {o.notes ? <P size={13}>Catatan: {o.notes}</P> : null}
       </Card>
 
-      {o.proofUrl ? <Btn tone="quiet" title="Lihat foto bukti transfer" onPress={() => Linking.openURL(o.proofUrl as string)} /> : null}
+      {o.proofUrl ? <Btn tone="quiet" icon="image-outline" title="Lihat foto bukti transfer" onPress={() => Linking.openURL(o.proofUrl as string)} /> : null}
 
       {pending ? (
         <>
-          <Btn title="Konfirmasi bayar" onPress={confirmPay} busy={busy === 'ok'} />
+          <Btn icon="checkmark-circle-outline" title="Konfirmasi bayar" onPress={confirmPay} busy={busy === 'ok'} />
           <Row>
             <Btn
               style={{ flex: 1 }}
               tone="quiet"
+              icon="paper-plane-outline"
               title="WA Bot"
               busy={busy === 'bot'}
               onPress={() => run('bot', `Pengingat WA Bot untuk ${o.invoiceId} terkirim.`, 'sendOrderWaBotReminder', o.invoiceId, '')}
@@ -103,12 +104,13 @@ export default function OrderDetail() {
               <Btn
                 style={{ flex: 1 }}
                 tone="quiet"
+                icon="logo-whatsapp"
                 title="WA dari HP"
                 onPress={() => Linking.openURL(waToNumberUrl(o.phone, buildOrderWaReminderMessage(o, account?.settings)))}
               />
             ) : null}
           </Row>
-          <Btn tone="danger" title="Batalkan pesanan" onPress={cancel} busy={busy === 'cancel'} />
+          <Btn tone="danger" icon="close-circle-outline" title="Batalkan pesanan" onPress={cancel} busy={busy === 'cancel'} />
         </>
       ) : o.phone ? (
         <Btn tone="quiet" title="Chat WhatsApp" onPress={() => Linking.openURL(waToNumberUrl(o.phone, `Halo Kak ${o.name},`))} />
