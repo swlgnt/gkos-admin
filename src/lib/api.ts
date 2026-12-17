@@ -1,0 +1,64 @@
+/**
+ * Talks to the same backend as the website: griyakos.vercel.app/api/rpc, which forwards to Apps Script.
+ * The Apps Script /exec URL never ships in this app.
+ */
+export const API_BASE = 'https://griyakos.vercel.app';
+export const MIN_BACKEND_VERSION = '2026-12-17.1';
+
+const TIMEOUT_MS = 45_000;
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status = 0) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** True when the server says the device token is no longer valid (revoked, expired, role changed). */
+export function isSessionError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /Sesi berakhir|khusus admin\. Silakan masuk kembali|Silakan masuk kembali/i.test(msg);
+}
+
+export async function rpc<T = unknown>(fn: string, ...args: unknown[]): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/rpc`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-GKos-Client': 'admin-app',
+      },
+      body: JSON.stringify({ fn, args }),
+      signal: ctrl.signal,
+    });
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === 'AbortError';
+    throw new ApiError(
+      aborted ? 'Server terlalu lama menjawab. Coba lagi.' : 'Tidak ada koneksi internet atau server tidak bisa dihubungi.'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await res.text();
+  let json: { ok?: boolean; data?: T; error?: string } | null = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new ApiError('Respon server tidak valid.', res.status);
+  }
+  if (!res.ok || !json || json.ok === false) {
+    throw new ApiError((json && json.error) || `Permintaan gagal (HTTP ${res.status}).`, res.status);
+  }
+  return json.data as T;
+}
+
+/** Compare backend version strings like 2026-12-17.1 */
+export function backendIsOutdated(version?: string): boolean {
+  if (!version) return true;
+  return String(version).localeCompare(MIN_BACKEND_VERSION, 'en', { numeric: true }) < 0;
+}

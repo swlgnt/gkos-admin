@@ -1,0 +1,149 @@
+name: Build & publish
+
+# Every push to main builds the Android APK and iOS IPA, attaches them to a GitHub Release,
+# and refreshes the AltStore source + download page on GitHub Pages.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+  EXPO_NO_TELEMETRY: '1'
+  CI: '1'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Check signing secrets
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS" ]; then
+            echo "::error::Secret ANDROID_KEYSTORE_BASE64 belum diisi (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build signed APK
+        env:
+          GKOS_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GKOS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GKOS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GKOS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export GKOS_KEYSTORE_PATH="$RUNNER_TEMP/gkos-release.p12"
+          echo "$GKOS_KEYSTORE_B64" | base64 -d > "$GKOS_KEYSTORE_PATH"
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GKostAdmin.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: GKostAdmin.apk, retention-days: 7 }
+
+  ios:
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo prebuild --platform ios
+      - name: Build unsigned app (AltStore signs it on the phone)
+        run: |
+          set -o pipefail
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+      - name: Package IPA and read permissions for AltStore
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/App.xcarchive/Products/Applications/*.app | head -1)
+          ENT=$(ls ios/*/*.entitlements | head -1)
+          codesign --force --sign - --entitlements "$ENT" "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/GKostAdmin.ipa" Payload)
+          plutil -convert json -o "$RUNNER_TEMP/info.json" "$APP/Info.plist"
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/ent.plist" 2>/dev/null || echo '<plist><dict/></plist>' > "$RUNNER_TEMP/ent.plist"
+          plutil -convert json -o "$RUNNER_TEMP/ent.json" "$RUNNER_TEMP/ent.plist" || echo '{}' > "$RUNNER_TEMP/ent.json"
+          node -e '
+            const fs=require("fs");
+            const info=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/info.json","utf8"));
+            let ent={}; try{ent=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/ent.json","utf8"))}catch(e){}
+            const privacy={}; for(const k of Object.keys(info)) if(/UsageDescription$/.test(k)) privacy[k]=info[k];
+            const entitlements=Object.keys(ent).filter(k=>!/^(application-identifier|com\.apple\.developer\.team-identifier|get-task-allow)$/.test(k));
+            fs.writeFileSync("ios-meta.json", JSON.stringify({privacy, entitlements, minOSVersion: info.MinimumOSVersion||"15.1"}, null, 2));
+            console.log(fs.readFileSync("ios-meta.json","utf8"));
+          '
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa, path: "GKostAdmin.ipa\nios-meta.json", retention-days: 7 }
+
+  publish:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Create GitHub Release
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          TAG="v${VERSION}-build${BUILD_NUMBER}"
+          gh release create "$TAG" dist/GKostAdmin.apk dist/GKostAdmin.ipa \
+            --title "G Kost Admin ${VERSION} (build ${BUILD_NUMBER})" \
+            --notes "APK Android dan IPA iOS (AltStore). Halaman unduh: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" \
+            --target "$GITHUB_SHA"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build AltStore source and download page
+        env:
+          VERSION: ${{ steps.rel.outputs.version }}
+          BUILD: ${{ github.run_number }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          REPO: ${{ github.repository }}
+          IOS_META: dist/ios-meta.json
+        run: |
+          export IPA_SIZE=$(stat -c%s dist/GKostAdmin.ipa)
+          export APK_SIZE=$(stat -c%s dist/GKostAdmin.apk)
+          node scripts/make-site.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: deploy
+        uses: actions/deploy-pages@v4

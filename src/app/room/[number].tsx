@@ -1,0 +1,265 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useState } from 'react';
+import { Alert, Linking } from 'react-native';
+import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, P, Row, Screen, SwitchRow } from '../../components/ui';
+import { billingOf, docStateOf, graceLabel, statusTone } from '../../lib/derive';
+import { useApp } from '../../lib/store';
+import { fmtDate, formatRp, padRoom, todayWibIso, waToNumberUrl } from '../../shared/format';
+import type { RoomRecord, RoomStatus } from '../../shared/types';
+import { buildAdminTenantWaMessage } from '../../shared/waTemplates';
+
+type Mode = 'view' | 'edit' | 'checkout';
+
+function num(v: string): number {
+  return Math.max(0, Math.round(Number(String(v).replace(/[^\d]/g, '')) || 0));
+}
+
+export default function RoomDetail() {
+  const { number } = useLocalSearchParams<{ number: string }>();
+  const { account, act } = useApp();
+  const [mode, setMode] = useState<Mode>('view');
+  const [busy, setBusy] = useState('');
+  const r = (account?.rooms || []).find((x) => String(x.number) === String(number));
+
+  if (!r) {
+    return (
+      <Screen>
+        <Empty text="Kamar tidak ditemukan." />
+      </Screen>
+    );
+  }
+
+  const run = async (key: string, label: string, fn: string, ...args: unknown[]) => {
+    setBusy(key);
+    const ok = await act(label, fn, ...args);
+    setBusy('');
+    return ok;
+  };
+
+  if (mode === 'edit') return <EditRoom r={r} onDone={() => setMode('view')} />;
+  if (mode === 'checkout') return <Checkout r={r} onDone={() => setMode('view')} />;
+
+  const b = billingOf(r);
+  const ds = docStateOf(r, account);
+  const g = graceLabel(r, account);
+  const waMode: 'invoice' | 'renewal' = ds.isPaid ? 'renewal' : 'invoice';
+  const tenant = r.name || 'Penghuni';
+
+  return (
+    <Screen>
+      <Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <H1>Kamar {padRoom(r.number)}</H1>
+          <Badge text={r.status} tone={statusTone(r.status)} />
+        </Row>
+        {g ? <Badge text={g.text} tone={g.tone} /> : null}
+        <KeyVal k="Penghuni" v={r.name || '-'} />
+        <KeyVal k="WhatsApp" v={r.phone || '-'} />
+        <KeyVal k="Email" v={r.email || '-'} />
+        <KeyVal k="Harga" v={`${formatRp(r.price)}/bln`} />
+        {r.status !== 'Kosong' ? (
+          <>
+            <KeyVal k="Periode" v={`${fmtDate(r.start, r.precision)} s.d. ${fmtDate(r.end, r.precision)} (${r.months} bln)`} />
+            <KeyVal k="Total tagihan" v={formatRp(b.netTotal)} />
+            <KeyVal k="Sudah dibayar" v={formatRp(b.paid)} />
+            <KeyVal k="Sisa" v={formatRp(b.remaining)} />
+            {ds.maxPayDate ? <KeyVal k="Batas bayar maksimal" v={ds.maxPayDate} /> : null}
+          </>
+        ) : null}
+      </Card>
+
+      {r.pendingPlanMonths ? (
+        <Card style={{ borderColor: C.sky }}>
+          <P bold>Penghuni minta ganti paket ke {r.pendingPlanMonths} bulan</P>
+          <Row>
+            <Btn
+              style={{ flex: 1 }}
+              small
+              title="Setujui"
+              busy={busy === 'plan-ok'}
+              onPress={() => run('plan-ok', 'Permintaan paket disetujui.', 'reviewPlanChange', r.number, true)}
+            />
+            <Btn
+              style={{ flex: 1 }}
+              small
+              tone="quiet"
+              title="Tolak"
+              busy={busy === 'plan-no'}
+              onPress={() => run('plan-no', 'Permintaan paket ditolak.', 'reviewPlanChange', r.number, false)}
+            />
+          </Row>
+        </Card>
+      ) : null}
+
+      {r.status !== 'Kosong' ? (
+        <>
+          <H2>Tagihan & pengingat</H2>
+          <Row>
+            {r.phone ? (
+              <Btn
+                style={{ flex: 1 }}
+                title="WA dari HP"
+                onPress={() => Linking.openURL(waToNumberUrl(r.phone, buildAdminTenantWaMessage(r, tenant, 'auto', account?.settings)))}
+              />
+            ) : null}
+            <Btn
+              style={{ flex: 1 }}
+              tone="quiet"
+              title="WA Bot + PDF"
+              busy={busy === 'bot'}
+              onPress={() =>
+                run('bot', `Pesan ${waMode === 'renewal' ? 'perpanjangan' : 'tagihan'} terkirim lewat WA Bot.`, 'sendRoomWaBotReminder', r.number, waMode, '', r.months, true)
+              }
+            />
+          </Row>
+          <Row>
+            <Btn
+              style={{ flex: 1 }}
+              tone="quiet"
+              title="Kirim email invoice"
+              busy={busy === 'mail'}
+              onPress={() => run('mail', 'Email invoice terkirim.', 'sendRoomInvoice', r.number, waMode, '', r.months)}
+            />
+            {r.phone ? <Btn style={{ flex: 1 }} tone="quiet" title="Telepon" onPress={() => Linking.openURL(`tel:${r.phone.replace(/[^\d+]/g, '')}`)} /> : null}
+          </Row>
+          <Btn
+            tone="quiet"
+            title="Catat pembayaran masuk"
+            onPress={() =>
+              router.push({
+                pathname: '/finance-new',
+                params: { type: 'Pemasukan', room: String(r.number), party: r.name || r.email || '', amount: String(b.remaining || '') },
+              })
+            }
+          />
+        </>
+      ) : null}
+
+      <H2>Ubah data</H2>
+      <Btn tone="quiet" title="Ubah data kamar" onPress={() => setMode('edit')} />
+      {r.status !== 'Kosong' ? <Btn tone="danger" title="Penghuni keluar (kosongkan kamar)" onPress={() => setMode('checkout')} /> : null}
+      <Btn tone="quiet" title="Lapor perbaikan kamar ini" onPress={() => router.push({ pathname: '/repair/[id]', params: { id: 'baru', room: String(r.number) } })} />
+    </Screen>
+  );
+}
+
+function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({
+    status: r.status as RoomStatus,
+    name: r.name || '',
+    phone: r.phone || '',
+    email: r.email || '',
+    start: r.start || todayWibIso(),
+    months: String(r.months || 1),
+    price: String(r.price || 0),
+    deposit: String(r.deposit || 0),
+    customDiscount: String(r.customDiscount || 0),
+    customDiscountNote: r.customDiscountNote || '',
+    willLeave: Boolean(r.willLeave),
+    recordFinance: false,
+  });
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+
+  const save = async () => {
+    setBusy(true);
+    const ok = await act(`Kamar ${padRoom(r.number)} disimpan.`, 'saveRoom', {
+      ...r,
+      adjustLatestFinance: false,
+      financeMethod: 'Transfer',
+      financeAccount: 'Bank BRI',
+      status: f.status,
+      name: f.name.trim(),
+      phone: f.phone.trim(),
+      email: f.email.trim().toLowerCase(),
+      start: f.start.trim(),
+      months: Math.max(1, num(f.months)),
+      price: num(f.price),
+      deposit: num(f.deposit),
+      customDiscount: num(f.customDiscount),
+      customDiscountNote: f.customDiscountNote.trim(),
+      willLeave: f.willLeave,
+      recordFinance: f.recordFinance,
+      number: r.number,
+      version: r.version,
+    });
+    setBusy(false);
+    if (ok) onDone();
+  };
+
+  return (
+    <Screen>
+      <H1>Ubah Kamar {padRoom(r.number)}</H1>
+      <Chips<RoomStatus>
+        value={f.status}
+        onChange={(status) => set({ status })}
+        options={[
+          { value: 'Kosong', label: 'Kosong' },
+          { value: 'Dipesan', label: 'Dipesan' },
+          { value: 'Terisi', label: 'Terisi' },
+        ]}
+      />
+      {f.status !== 'Kosong' ? (
+        <>
+          <Field label="Nama penghuni" value={f.name} onChangeText={(name) => set({ name })} />
+          <Field label="No. WhatsApp" value={f.phone} onChangeText={(phone) => set({ phone })} keyboardType="phone-pad" />
+          <Field label="Email" value={f.email} onChangeText={(email) => set({ email })} autoCapitalize="none" keyboardType="email-address" />
+          <Field label="Tanggal masuk (YYYY-MM-DD)" value={f.start} onChangeText={(start) => set({ start })} />
+          <Field label="Lama sewa (bulan)" value={f.months} onChangeText={(months) => set({ months })} keyboardType="number-pad" />
+          <Field label="Sudah dibayar (Rp)" value={f.deposit} onChangeText={(deposit) => set({ deposit })} keyboardType="number-pad" />
+          <Field label="Diskon khusus (Rp)" value={f.customDiscount} onChangeText={(customDiscount) => set({ customDiscount })} keyboardType="number-pad" />
+          {num(f.customDiscount) > 0 ? (
+            <Field label="Keterangan diskon" value={f.customDiscountNote} onChangeText={(customDiscountNote) => set({ customDiscountNote })} />
+          ) : null}
+          <SwitchRow label="Penghuni akan keluar di akhir periode" value={f.willLeave} onChange={(willLeave) => set({ willLeave })} />
+          <SwitchRow label="Catat pembayaran baru ini ke Keuangan" value={f.recordFinance} onChange={(recordFinance) => set({ recordFinance })} />
+        </>
+      ) : null}
+      <Field label="Harga per bulan (Rp)" value={f.price} onChangeText={(price) => set({ price })} keyboardType="number-pad" />
+      <Btn title="Simpan" onPress={save} busy={busy} />
+      <Btn tone="quiet" title="Batal" onPress={onDone} />
+    </Screen>
+  );
+}
+
+function Checkout({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
+  const { act } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [exitDate, setExitDate] = useState(todayWibIso());
+  const [reason, setReason] = useState('');
+  const [farewell, setFarewell] = useState(true);
+
+  const submit = () =>
+    Alert.alert('Kosongkan kamar?', `Kamar ${padRoom(r.number)} · ${r.name || '-'} keluar per ${exitDate}.`, [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Ya, kosongkan',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          const ok = await act(`Kamar ${padRoom(r.number)} dikosongkan.`, 'checkoutRoom', r.number, {
+            exitDate: exitDate.trim(),
+            reason: reason.trim(),
+            sendFarewellWa: farewell,
+          });
+          setBusy(false);
+          if (ok) onDone();
+        },
+      },
+    ]);
+
+  return (
+    <Screen>
+      <H1>Penghuni keluar</H1>
+      <P muted>
+        Kamar {padRoom(r.number)} · {r.name || '-'}
+      </P>
+      <Field label="Tanggal keluar (YYYY-MM-DD)" value={exitDate} onChangeText={setExitDate} />
+      <Field label="Alasan (opsional)" value={reason} onChangeText={setReason} multiline />
+      <SwitchRow label="Kirim ucapan terima kasih lewat WA Bot" value={farewell} onChange={setFarewell} />
+      <Btn tone="danger" title="Kosongkan kamar" onPress={submit} busy={busy} />
+      <Btn tone="quiet" title="Batal" onPress={onDone} />
+    </Screen>
+  );
+}

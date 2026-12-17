@@ -1,0 +1,78 @@
+import * as Notifications from 'expo-notifications';
+import { Stack, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { LockView, LoginView, SetPinView } from '../components/auth';
+import { C, ToastHost } from '../components/ui';
+import '../lib/notify'; // defines the background task at startup
+import { AppProvider, useApp } from '../lib/store';
+
+function Gate() {
+  const { phase } = useApp();
+  const lastResponse = Notifications.useLastNotificationResponse();
+
+  // Tapping a notification opens the order / feedback screen once the app is unlocked.
+  useEffect(() => {
+    if (phase !== 'ready' || !lastResponse) return;
+    const url = lastResponse.notification.request.content.data?.url;
+    if (typeof url === 'string' && url.startsWith('/')) {
+      router.push(url as never);
+      Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    }
+  }, [phase, lastResponse]);
+
+  if (phase === 'ready') return null;
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      {phase === 'boot' ? (
+        <View style={st.boot}>
+          <ActivityIndicator color={C.accent} size="large" />
+        </View>
+      ) : phase === 'login' ? (
+        <LoginView />
+      ) : phase === 'setpin' ? (
+        <SetPinView />
+      ) : (
+        <LockView />
+      )}
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <AppProvider>
+        <StatusBar style="dark" />
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: C.surface },
+            headerTintColor: C.accent,
+            headerTitleStyle: { color: C.ink, fontWeight: '700' },
+            contentStyle: { backgroundColor: C.bg },
+            headerBackTitle: 'Kembali',
+          }}
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />
+          <Stack.Screen name="room/[number]" options={{ title: 'Detail kamar' }} />
+          <Stack.Screen name="finance-new" options={{ title: 'Catat keuangan' }} />
+          <Stack.Screen name="repairs" options={{ title: 'Laporan perbaikan' }} />
+          <Stack.Screen name="repair/[id]" options={{ title: 'Perbaikan' }} />
+          <Stack.Screen name="calendar" options={{ title: 'Kalender hunian' }} />
+          <Stack.Screen name="announce" options={{ title: 'Pengumuman grup' }} />
+          <Stack.Screen name="feedback" options={{ title: 'Kritik & saran' }} />
+          <Stack.Screen name="settings" options={{ title: 'Pengaturan aplikasi' }} />
+        </Stack>
+        <Gate />
+        <ToastHost />
+      </AppProvider>
+    </SafeAreaProvider>
+  );
+}
+
+const st = StyleSheet.create({
+  boot: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
+});

@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "G Kost Admin",
+    "slug": "gkos-admin",
+    "scheme": "gkosadmin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "id.gkost.admin",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Face ID dipakai untuk membuka aplikasi G Kost Admin.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "id.gkost.admin",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0D4A38",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT", "POST_NOTIFICATIONS"],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-background-task",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Face ID dipakai untuk membuka aplikasi G Kost Admin." }
+      ],
+      [
+        "expo-notifications",
+        { "enableRemoteNotifications": false, "color": "#0D4A38" }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
