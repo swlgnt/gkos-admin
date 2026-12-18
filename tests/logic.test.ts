@@ -16,7 +16,16 @@ import {
   normalizeTabOrder,
 } from '../src/lib/tabPrefsLogic';
 import { createTabTapTracker } from '../src/lib/tabTapTracker';
-import { APP_PALETTE_LIST, DEFAULT_APP_THEME, normalizeAppTheme } from '../src/lib/themePresets';
+import {
+  APP_PALETTE_LIST,
+  DEFAULT_APP_THEME,
+  DEFAULT_CUSTOM_HEX,
+  generatePaletteFromHex,
+  hexToHsl,
+  hslToHex,
+  normalizeAppTheme,
+  normalizeHex,
+} from '../src/lib/themePresets';
 import { orderMatchesSearch } from '../src/shared/orderSearch';
 import type { AccountPayload, RoomRecord } from '../src/shared/types';
 
@@ -214,15 +223,40 @@ test('tabTapTracker distinguishes single, double, and triple taps cleanly', () =
   assert.deepEqual(events, ['2:rooms', '3:rooms']);
 });
 
-test('themePresets defaults to emerald 3d and validates all 5 fresh palettes', () => {
-  assert.deepEqual(DEFAULT_APP_THEME, { palette: 'emerald', surface: '3d' });
-  assert.equal(APP_PALETTE_LIST.length, 5);
+test('themePresets defaults to emerald soft3d, validates all 6 palettes, and generates custom hex palettes', () => {
+  assert.deepEqual(DEFAULT_APP_THEME, {
+    palette: 'emerald',
+    surface: 'soft3d',
+    customHex: DEFAULT_CUSTOM_HEX,
+  });
+  assert.equal(APP_PALETTE_LIST.length, 6);
   for (const p of APP_PALETTE_LIST) {
     assert.equal(p.heroGrad.length, 3);
+    assert.equal(p.bgGrad.length, 3);
     assert.match(p.accent, /^#[0-9A-Fa-f]{6}$/);
     assert.match(p.bg, /^#[0-9A-Fa-f]{6}$/);
   }
-  assert.deepEqual(normalizeAppTheme({ palette: 'ocean', surface: 'glass' }), { palette: 'ocean', surface: 'glass' });
+  assert.equal(normalizeHex('#0af'), '#00AAFF');
+  assert.equal(normalizeHex('invalid'), null);
+  const roundtrip = hexToHsl('#2563EB');
+  assert.match(hslToHex(roundtrip.h, roundtrip.s, roundtrip.l), /^#[0-9A-F]{6}$/);
+
+  const custom = generatePaletteFromHex('#14B8A6');
+  assert.equal(custom.id, 'custom');
+  assert.equal(custom.heroGrad.length, 3);
+  assert.equal(custom.bgGrad.length, 3);
+  assert.match(custom.accent, /^#[0-9A-F]{6}$/);
+
+  assert.deepEqual(normalizeAppTheme({ palette: 'ocean', surface: 'glass', customHex: '#0ea5e9' }), {
+    palette: 'ocean',
+    surface: 'glass',
+    customHex: '#0EA5E9',
+  });
+  assert.deepEqual(normalizeAppTheme({ palette: 'custom', surface: 'soft3d', customHex: '#e11d48' }), {
+    palette: 'custom',
+    surface: 'soft3d',
+    customHex: '#E11D48',
+  });
   assert.deepEqual(normalizeAppTheme({ palette: 'unknown', surface: 'flat' }), DEFAULT_APP_THEME);
 });
 

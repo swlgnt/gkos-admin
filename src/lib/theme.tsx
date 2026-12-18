@@ -2,8 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_APP_THEME,
+  DEFAULT_CUSTOM_HEX,
   getAppPalette,
   normalizeAppTheme,
+  normalizeHex,
   type AppPaletteColors,
   type AppPaletteId,
   type AppSurfaceStyle,
@@ -15,20 +17,24 @@ const STORAGE_KEY = 'gkos.app.theme.v1';
 interface ThemeCtxValue {
   palette: AppPaletteId;
   surface: AppSurfaceStyle;
+  customHex: string;
   colors: AppPaletteColors;
   loaded: boolean;
   setPalette: (palette: AppPaletteId) => Promise<void>;
   setSurface: (surface: AppSurfaceStyle) => Promise<void>;
+  setCustomHex: (hex: string) => Promise<void>;
   resetTheme: () => Promise<void>;
 }
 
 const ThemeCtx = createContext<ThemeCtxValue>({
   palette: DEFAULT_APP_THEME.palette,
   surface: DEFAULT_APP_THEME.surface,
-  colors: getAppPalette(DEFAULT_APP_THEME.palette),
+  customHex: DEFAULT_CUSTOM_HEX,
+  colors: getAppPalette(DEFAULT_APP_THEME.palette, DEFAULT_CUSTOM_HEX),
   loaded: true,
   setPalette: async () => {},
   setSurface: async () => {},
+  setCustomHex: async () => {},
   resetTheme: async () => {},
 });
 
@@ -78,23 +84,35 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [persist, prefs]
   );
 
+  const setCustomHex = useCallback(
+    async (hex: string) => {
+      const normalized = normalizeHex(hex);
+      if (!normalized) return;
+      await persist({ ...prefs, palette: 'custom', customHex: normalized });
+    },
+    [persist, prefs]
+  );
+
   const resetTheme = useCallback(async () => {
     await persist({ ...DEFAULT_APP_THEME });
   }, [persist]);
 
-  const colors = useMemo(() => getAppPalette(prefs.palette), [prefs.palette]);
+  const customHex = prefs.customHex || DEFAULT_CUSTOM_HEX;
+  const colors = useMemo(() => getAppPalette(prefs.palette, customHex), [prefs.palette, customHex]);
 
   const value = useMemo<ThemeCtxValue>(
     () => ({
       palette: prefs.palette,
       surface: prefs.surface,
+      customHex,
       colors,
       loaded,
       setPalette,
       setSurface,
+      setCustomHex,
       resetTheme,
     }),
-    [prefs.palette, prefs.surface, colors, loaded, setPalette, setSurface, resetTheme]
+    [prefs.palette, prefs.surface, customHex, colors, loaded, setPalette, setSurface, setCustomHex, resetTheme]
   );
 
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;

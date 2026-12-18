@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ColorPicker } from '../components/ColorPicker';
 import { TabOrderEditor } from '../components/TabOrderEditor';
 import { Badge, Btn, Card, Chips, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../components/ui';
 import { API_BASE, backendIsOutdated } from '../lib/api';
@@ -14,11 +15,12 @@ import type { AdminDeviceRecord } from '../shared/types';
 
 export default function Settings() {
   const { account, email, adminName, call, logout, setPhase, toast, pulse } = useApp();
-  const { palette, surface, colors, setPalette, setSurface } = useAppTheme();
+  const { palette, surface, customHex, colors, setPalette, setSurface, setCustomHex } = useAppTheme();
   const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
   const [devices, setDevices] = useState<AdminDeviceRecord[] | null>(null);
   const [busy, setBusy] = useState('');
-  const [draggingTabs, setDraggingTabs] = useState(false);
+  const [draggingControl, setDraggingControl] = useState(false);
+  const [showCustomPicker, setShowCustomPicker] = useState(palette === 'custom');
 
   const loadDevices = useCallback(async () => {
     try {
@@ -85,7 +87,7 @@ export default function Settings() {
   const webUi = account?.settings;
 
   return (
-    <Screen scrollEnabled={!draggingTabs}>
+    <Screen scrollEnabled={!draggingControl}>
       <Card>
         <KeyVal k="Nama" v={adminName || '-'} />
         <KeyVal k="Akun" v={email || '-'} />
@@ -100,6 +102,7 @@ export default function Settings() {
       <Card style={{ gap: 12 }}>
         <Label>Gaya kartu & tombol</Label>
         <Chips<AppSurfaceStyle>
+          scroll
           value={surface}
           onChange={(v) => {
             setSurface(v);
@@ -112,14 +115,17 @@ export default function Settings() {
           </P>
         ) : null}
 
-        <Label>Warna tema segar & cerah</Label>
+        <Label>Warna tema (pilih cepat atau bebas)</Label>
         <View style={ss.swatchWrap}>
           {APP_PALETTE_LIST.map((p) => {
-            const on = p.id === palette;
+            const on = p.id === palette && !showCustomPicker;
             return (
               <Pressable
                 key={p.id}
-                onPress={() => setPalette(p.id)}
+                onPress={() => {
+                  setShowCustomPicker(false);
+                  setPalette(p.id);
+                }}
                 style={({ pressed }) => [
                   ss.swatch,
                   {
@@ -135,7 +141,35 @@ export default function Settings() {
               </Pressable>
             );
           })}
+          <Pressable
+            onPress={() => {
+              setShowCustomPicker(true);
+              if (palette !== 'custom') setCustomHex(customHex);
+            }}
+            style={({ pressed }) => [
+              ss.swatch,
+              {
+                backgroundColor: palette === 'custom' || showCustomPicker ? colors.accentSoft : colors.soft,
+                borderColor: palette === 'custom' || showCustomPicker ? colors.accent : colors.line,
+              },
+              pressed && { transform: [{ scale: 0.96 }] },
+            ]}
+          >
+            <View style={[ss.dot, { backgroundColor: palette === 'custom' ? colors.accent : customHex }]} />
+            <Text style={[ss.swatchText, { color: palette === 'custom' || showCustomPicker ? colors.accent : colors.ink }]}>
+              Warna bebas
+            </Text>
+            {palette === 'custom' ? <Ionicons name="color-wand" size={15} color={colors.accent} /> : null}
+          </Pressable>
         </View>
+
+        {showCustomPicker || palette === 'custom' ? (
+          <ColorPicker
+            value={customHex}
+            onChange={(hex) => setCustomHex(hex)}
+            onDragChange={setDraggingControl}
+          />
+        ) : null}
       </Card>
 
       <H2>Tema web global</H2>
@@ -156,7 +190,7 @@ export default function Settings() {
 
       <H2>Tab di bawah</H2>
       <Card>
-        <TabOrderEditor onDragChange={setDraggingTabs} />
+        <TabOrderEditor onDragChange={setDraggingControl} />
       </Card>
 
       <H2>Notifikasi</H2>

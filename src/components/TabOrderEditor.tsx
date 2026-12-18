@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import React, { useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../lib/store';
 import {
   moveTabInOrder,
@@ -13,7 +13,7 @@ import {
   type ConfigurableTabName,
 } from '../lib/tabPrefs';
 import { useAppTheme } from '../lib/theme';
-import { Btn, P, Row, type IconName } from './ui';
+import { AppSwitch, Btn, P, Row, type IconName } from './ui';
 
 const ROW_H = 68;
 const CHOICE_MAP = Object.fromEntries(TAB_CHOICES.map((t) => [t.name, t])) as Record<
@@ -163,10 +163,9 @@ export function TabOrderEditor({ onDragChange }: { onDragChange?: (dragging: boo
                 </Pressable>
               </View>
 
-              <Switch
+              <AppSwitch
                 value={visible}
-                trackColor={{ true: colors.accent2, false: colors.line }}
-                onValueChange={async (v) => {
+                onChange={async (v) => {
                   const ok = await setTabVisible(name, v);
                   if (!ok) toast('Sisakan minimal satu tab selain Lainnya.', true);
                 }}

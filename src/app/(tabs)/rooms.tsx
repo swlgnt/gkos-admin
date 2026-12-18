@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Badge, Btn, C, Card, cardDepthStyle, Chips, Empty, P, Row, Screen } from '../../components/ui';
+import { Badge, Btn, C, Card, Chips, Empty, P, Row, Screen } from '../../components/ui';
 import { billingOf, graceLabel, needsBilling, sortedRooms } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { useAppTheme } from '../../lib/theme';
@@ -16,7 +16,7 @@ const STATUS_COLOR: Record<string, string> = { Kosong: '#9CA3AF', Dipesan: '#D97
 
 export default function Rooms() {
   const { account, refresh } = useApp();
-  const { colors, surface } = useAppTheme();
+  const { colors } = useAppTheme();
   const params = useLocalSearchParams<{ f?: string }>();
   const [filter, setFilter] = useState<Filter>('all');
   const [gridW, setGridW] = useState(0);
@@ -115,7 +115,7 @@ export default function Rooms() {
         const g = graceLabel(r, account);
         const matchedRule = r.sale || activeSales.find((s) => s.rooms.includes(r.number));
         return (
-          <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={({ pressed }) => [rs.card, cardDepthStyle(colors, surface, pressed)]}>
+          <Card key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={rs.roomCard}>
             <View style={[rs.stripe, { backgroundColor: statusColor[r.status] || colors.muted }]} />
             <View style={[rs.num, { backgroundColor: colors.soft }]}>
               <Text style={[rs.numText, { color: colors.accent }]}>{padRoom(r.number)}</Text>
@@ -145,7 +145,7 @@ export default function Rooms() {
                 </Row>
               ) : null}
             </View>
-          </Pressable>
+          </Card>
         );
       })}
     </Screen>
@@ -157,14 +157,10 @@ const rs = StyleSheet.create({
   cell: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   cellText: { color: '#FFF', fontWeight: '800', fontSize: 13, lineHeight: 16, textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
   dot: { width: 10, height: 10, borderRadius: 3 },
-  card: {
+  roomCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: C.surface,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: C.line,
     padding: 12,
     paddingLeft: 16,
     overflow: 'hidden',

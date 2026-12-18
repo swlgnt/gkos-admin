@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Platform,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -39,9 +40,28 @@ export function cardDepthStyle(
   surface: AppSurfaceStyle,
   pressed = false
 ): ViewStyle {
+  if (surface === 'soft3d') {
+    return {
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      borderWidth: 1.5,
+      borderColor: 'rgba(255,255,255,0.96)',
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.shadowColor,
+          shadowOpacity: pressed ? 0.08 : 0.13,
+          shadowRadius: pressed ? 10 : 20,
+          shadowOffset: { width: 0, height: pressed ? 3 : 9 },
+        },
+        default: { elevation: pressed ? 2 : 5 },
+      }),
+      ...(pressed ? { transform: [{ scale: 0.985 }] } : null),
+    };
+  }
   if (surface === '3d') {
     return {
       backgroundColor: colors.surface,
+      borderRadius: 20,
       borderWidth: 1.5,
       borderColor: colors.line,
       borderTopColor: '#FFFFFF',
@@ -61,23 +81,25 @@ export function cardDepthStyle(
   }
   if (surface === 'glass') {
     return {
-      backgroundColor: 'rgba(255,255,255,0.82)',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.9)',
+      backgroundColor: 'rgba(255,255,255,0.74)',
+      borderRadius: 22,
+      borderWidth: 1.2,
+      borderColor: 'rgba(255,255,255,0.92)',
       ...Platform.select({
         ios: {
           shadowColor: colors.shadowColor,
-          shadowOpacity: 0.09,
-          shadowRadius: 12,
-          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.1,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 5 },
         },
         default: { elevation: 3 },
       }),
-      ...(pressed ? { opacity: 0.9, transform: [{ scale: 0.99 }] } : null),
+      ...(pressed ? { opacity: 0.9, transform: [{ scale: 0.985 }] } : null),
     };
   }
   return {
     backgroundColor: colors.surface,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: colors.line,
     ...Platform.select({
@@ -89,7 +111,8 @@ export function cardDepthStyle(
 }
 
 /**
- * Scrolling page with pull-to-refresh and 2x (scroll top) / 3x (refresh) tab tap support.
+ * Scrolling page with pull-to-refresh, pastel gradient backdrop (Soft 3D Pastel & Glass),
+ * and 2x (scroll top) / 3x (refresh) tab tap support.
  */
 export function Screen({
   children,
@@ -110,7 +133,7 @@ export function Screen({
   tabScreen?: boolean;
   tabName?: TabName;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, surface } = useAppTheme();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [pulling, setPulling] = useState(false);
 
@@ -134,19 +157,34 @@ export function Screen({
     },
   });
 
-  if (!scroll) return <View style={[s.screen, { backgroundColor: colors.bg }]}>{children}</View>;
+  const usePastelCanvas = surface === 'soft3d' || surface === 'glass';
   const showIosTabHeader = Platform.OS === 'ios' && Boolean(tabScreen && title);
+
+  if (!scroll) {
+    return (
+      <View style={[s.screen, { backgroundColor: colors.bg }]}>
+        {usePastelCanvas ? (
+          <LinearGradient colors={colors.bgGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        ) : null}
+        {children}
+      </View>
+    );
+  }
+
   return (
     <View style={[s.screen, { backgroundColor: colors.bg }]}>
+      {usePastelCanvas ? (
+        <LinearGradient colors={colors.bgGrad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      ) : null}
       {showIosTabHeader ? (
-        <SafeAreaView edges={['top']} style={[s.iosHeaderWrap, { backgroundColor: colors.bg }]}>
+        <SafeAreaView edges={['top']} style={[s.iosHeaderWrap, { backgroundColor: usePastelCanvas ? 'transparent' : colors.bg }]}>
           <Text style={[s.iosHeaderTitle, { color: colors.ink }]}>{title}</Text>
         </SafeAreaView>
       ) : null}
       <ScrollView
         ref={scrollRef}
         scrollEnabled={scrollEnabled}
-        style={[s.screen, { backgroundColor: colors.bg }]}
+        style={[s.screen, { backgroundColor: 'transparent' }]}
         contentContainerStyle={padded ? s.content : { paddingBottom: Platform.OS === 'ios' ? 110 : 40 }}
         contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? (showIosTabHeader ? 'never' : 'automatic') : undefined}
         keyboardShouldPersistTaps="handled"
@@ -161,41 +199,34 @@ export function Screen({
 export function Card({ children, style, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void }) {
   const { colors, surface } = useAppTheme();
   const glass = surface === 'glass' && supportsLiquidGlass();
-  if (onPress) {
-    return (
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [
-          s.card,
-          glass ? s.cardGlass : cardDepthStyle(colors, surface, pressed),
-          style,
-          glass && pressed && { transform: [{ scale: 0.985 }] },
-        ]}
-      >
-        {glass ? (
-          <GlassSurface
-            glassStyle="regular"
-            interactive
-            tintColor="rgba(255,255,255,0.72)"
-            style={s.cardGlassInner}
-          >
-            {children}
-          </GlassSurface>
-        ) : (
-          children
-        )}
-      </Pressable>
-    );
-  }
+
   if (glass) {
-    return (
+    const inner = (
       <GlassSurface
+        enabled
         glassStyle="regular"
-        tintColor="rgba(255,255,255,0.72)"
-        style={[s.card, s.cardGlass, style]}
+        interactive={Boolean(onPress)}
+        tintColor="rgba(255,255,255,0.58)"
+        style={[s.card, s.cardGlassSurface, style]}
       >
         {children}
       </GlassSurface>
+    );
+    if (onPress) {
+      return (
+        <Pressable onPress={onPress} style={({ pressed }) => [s.cardPressWrap, pressed && { transform: [{ scale: 0.985 }] }]}>
+          {inner}
+        </Pressable>
+      );
+    }
+    return inner;
+  }
+
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} style={({ pressed }) => [s.card, cardDepthStyle(colors, surface, pressed), style]}>
+        {children}
+      </Pressable>
     );
   }
   return <View style={[s.card, cardDepthStyle(colors, surface), style]}>{children}</View>;
@@ -210,6 +241,15 @@ export function Hero({ children, style }: { children: React.ReactNode; style?: V
       end={{ x: 1, y: 1 }}
       style={[
         s.hero,
+        surface === 'soft3d' && {
+          borderRadius: 28,
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.35)',
+          ...Platform.select({
+            ios: { shadowColor: colors.shadowColor, shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 10 } },
+            default: { elevation: 8 },
+          }),
+        },
         surface === '3d' && {
           borderBottomWidth: 5,
           borderBottomColor: colors.accentLip,
@@ -314,16 +354,20 @@ export function IconBubble({ name, tone = 'green', size = 40 }: { name: IconName
         {
           width: size,
           height: size,
-          borderRadius: size / 2.5,
+          borderRadius: size / 2.6,
           backgroundColor: bg,
           alignItems: 'center',
           justifyContent: 'center',
         },
-        surface === '3d' && {
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.85)',
-          borderBottomWidth: 2.5,
-          borderBottomColor: 'rgba(0,0,0,0.08)',
+        (surface === '3d' || surface === 'soft3d') && {
+          borderWidth: 1.2,
+          borderColor: 'rgba(255,255,255,0.9)',
+          borderBottomWidth: surface === '3d' ? 2.5 : 1.2,
+          borderBottomColor: surface === '3d' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.9)',
+          ...Platform.select({
+            ios: { shadowColor: fg, shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
+            default: { elevation: 2 },
+          }),
         },
       ]}
     >
@@ -368,6 +412,20 @@ export function Btn({
           backgroundColor: bg,
           borderColor: tone === 'quiet' ? colors.line : bg,
         },
+        surface === 'soft3d' && {
+          borderRadius: small ? 14 : 18,
+          borderColor: tone === 'quiet' ? 'rgba(255,255,255,0.95)' : bg,
+          ...Platform.select({
+            ios: {
+              shadowColor: tone === 'quiet' ? colors.shadowColor : bg,
+              shadowOpacity: pressed ? 0.1 : tone === 'quiet' ? 0.1 : 0.26,
+              shadowRadius: pressed ? 6 : 14,
+              shadowOffset: { width: 0, height: pressed ? 2 : 6 },
+            },
+            default: { elevation: pressed ? 1 : 4 },
+          }),
+          ...(pressed ? { transform: [{ scale: 0.98 }] } : null),
+        },
         surface === '3d' && {
           borderBottomWidth: pressed ? 1.5 : 4,
           borderBottomColor: lip,
@@ -382,7 +440,7 @@ export function Btn({
           }),
           ...(pressed ? { transform: [{ translateY: 2 }] } : null),
         },
-        surface !== '3d' && pressed && { opacity: 0.84 },
+        surface !== '3d' && surface !== 'soft3d' && pressed && { opacity: 0.84 },
         (disabled || busy) && { opacity: 0.5 },
         style,
       ]}
@@ -403,28 +461,58 @@ export function Btn({
 export function Tile({ icon, title, tone = 'green', onPress, badge }: { icon: IconName; title: string; tone?: Tone5; onPress: () => void; badge?: number }) {
   const { colors, surface } = useAppTheme();
   const glass = surface === 'glass' && supportsLiquidGlass();
+  const [softTint] = toneColors(colors, tone);
+
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.tilePress, pressed && (glass ? { transform: [{ scale: 0.97 }] } : null)]}>
-      {({ pressed }) => (
-        <GlassSurface
-          enabled={glass}
-          glassStyle="regular"
-          interactive={glass}
-          tintColor="rgba(255,255,255,0.68)"
-          style={[s.tile, glass && s.tileGlass]}
-          fallbackStyle={[s.tileFallback, cardDepthStyle(colors, surface, pressed)]}
-        >
-          <IconBubble name={icon} tone={tone} size={42} />
-          <Text style={[s.tileText, { color: colors.ink }]} numberOfLines={2}>
-            {title}
-          </Text>
-          {badge ? (
-            <View style={[s.tileBadge, { backgroundColor: colors.rose }]}>
-              <Text style={s.tileBadgeText}>{badge}</Text>
-            </View>
-          ) : null}
-        </GlassSurface>
-      )}
+    <Pressable onPress={onPress} style={({ pressed }) => [s.tilePress, pressed && (glass || surface === 'soft3d' ? { transform: [{ scale: 0.97 }] } : null)]}>
+      {({ pressed }) => {
+        const inner = (
+          <>
+            <IconBubble name={icon} tone={tone} size={44} />
+            <Text style={[s.tileText, { color: colors.ink }]} numberOfLines={2}>
+              {title}
+            </Text>
+            {badge ? (
+              <View style={[s.tileBadge, { backgroundColor: colors.rose }]}>
+                <Text style={s.tileBadgeText}>{badge}</Text>
+              </View>
+            ) : null}
+          </>
+        );
+
+        if (glass) {
+          return (
+            <GlassSurface
+              enabled
+              glassStyle="regular"
+              interactive
+              tintColor="rgba(255,255,255,0.6)"
+              style={[s.tile, s.tileGlassSurface]}
+            >
+              {inner}
+            </GlassSurface>
+          );
+        }
+
+        if (surface === 'soft3d') {
+          return (
+            <LinearGradient
+              colors={['#FFFFFF', softTint]}
+              start={{ x: 0.1, y: 0 }}
+              end={{ x: 0.9, y: 1 }}
+              style={[s.tile, cardDepthStyle(colors, 'soft3d', pressed), s.tileSoftShadow]}
+            >
+              {inner}
+            </LinearGradient>
+          );
+        }
+
+        return (
+          <View style={[s.tile, s.tileFallback, cardDepthStyle(colors, surface, pressed)]}>
+            {inner}
+          </View>
+        );
+      }}
     </Pressable>
   );
 }
@@ -499,21 +587,30 @@ export function Chips<T extends string>({
     const on = o.value === value;
     return (
       <Pressable key={o.value} onPress={() => onChange(o.value)} style={({ pressed }) => [pressed && { transform: [{ scale: 0.96 }] }]}>
-        <GlassSurface
-          enabled={glass}
-          glassStyle="regular"
-          interactive={glass}
-          tintColor={on ? colors.accent : 'rgba(255,255,255,0.62)'}
-          style={[s.chip, glass && s.chipGlass]}
-          fallbackStyle={[
-            s.chipFallback,
-            { borderColor: colors.line, backgroundColor: colors.surface },
-            surface === '3d' && { borderBottomWidth: 3, borderBottomColor: on ? colors.accentLip : colors.bevel },
-            on && { backgroundColor: colors.accent, borderColor: colors.accent },
-          ]}
-        >
-          <Text style={[s.chipText, { color: on ? '#FFF' : colors.ink }]}>{o.label}</Text>
-        </GlassSurface>
+        {glass ? (
+          <GlassSurface
+            enabled
+            glassStyle="regular"
+            interactive
+            tintColor={on ? colors.accent : 'rgba(255,255,255,0.65)'}
+            style={[s.chip, s.chipGlassSurface, { borderColor: on ? colors.accent : 'rgba(255,255,255,0.85)' }]}
+          >
+            <Text style={[s.chipText, { color: on ? '#FFF' : colors.ink }]}>{o.label}</Text>
+          </GlassSurface>
+        ) : (
+          <View
+            style={[
+              s.chip,
+              s.chipFallback,
+              { borderColor: colors.line, backgroundColor: colors.surface },
+              surface === '3d' && { borderBottomWidth: 3, borderBottomColor: on ? colors.accentLip : colors.bevel },
+              surface === 'soft3d' && { borderColor: on ? colors.accent : 'rgba(255,255,255,0.95)', elevation: 2 },
+              on && { backgroundColor: colors.accent, borderColor: colors.accent },
+            ]}
+          >
+            <Text style={[s.chipText, { color: on ? '#FFF' : colors.ink }]}>{o.label}</Text>
+          </View>
+        )}
       </Pressable>
     );
   });
@@ -563,14 +660,60 @@ export function Empty({ text, icon = 'checkmark-circle-outline' }: { text: strin
   );
 }
 
-export function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+/** Symmetric vertically-centered pill switch consistent across iOS 26 & Android. */
+export function AppSwitch({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
   const { colors } = useAppTheme();
+  const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: value ? 1 : 0,
+      duration: 160,
+      useNativeDriver: true,
+    }).start();
+  }, [value, anim]);
+
+  const translateX = anim.interpolate({ inputRange: [0, 1], outputRange: [0, 20] });
+
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 4 }}>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
+      disabled={disabled}
+      hitSlop={6}
+      onPress={() => {
+        Haptics.selectionAsync().catch(() => {});
+        onChange(!value);
+      }}
+      style={[
+        s.swTrack,
+        {
+          backgroundColor: value ? colors.accent : '#CBD5E1',
+          borderColor: value ? colors.accentLip : 'rgba(15,23,42,0.08)',
+        },
+        disabled && { opacity: 0.5 },
+      ]}
+    >
+      <Animated.View style={[s.swThumb, { transform: [{ translateX }] }]} />
+    </Pressable>
+  );
+}
+
+export function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}>
       <View style={{ flex: 1 }}>
         <P>{label}</P>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.accent2, false: colors.line }} />
+      <AppSwitch value={value} onChange={onChange} />
     </View>
   );
 }
@@ -602,10 +745,10 @@ export const s = StyleSheet.create({
   iosHeaderWrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, backgroundColor: C.bg },
   iosHeaderTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.4 },
   content: { padding: 16, gap: 12, paddingBottom: Platform.OS === 'ios' ? 110 : 40 },
-  card: { backgroundColor: C.surface, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
-  cardGlass: { padding: 14, overflow: 'hidden', borderWidth: 0 },
-  cardGlassInner: { padding: 14, gap: 8, borderRadius: 20 },
-  hero: { borderRadius: 24, padding: 18, gap: 10, overflow: 'hidden' },
+  cardPressWrap: { width: '100%', alignSelf: 'stretch' },
+  card: { width: '100%', alignSelf: 'stretch', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
+  cardGlassSurface: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.82)', overflow: 'hidden' },
+  hero: { borderRadius: 26, padding: 18, gap: 10, overflow: 'hidden' },
   heroGlowTop: {
     position: 'absolute',
     right: -28,
@@ -613,7 +756,7 @@ export const s = StyleSheet.create({
     width: 130,
     height: 130,
     borderRadius: 65,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.14)',
   },
   heroGlowBottom: {
     position: 'absolute',
@@ -622,25 +765,29 @@ export const s = StyleSheet.create({
     width: 110,
     height: 110,
     borderRadius: 55,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
   h1: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: C.ink },
   h2row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
   h2: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: C.ink },
   p: { fontSize: 14, color: C.ink, lineHeight: 20 },
   label: { fontSize: 13, fontWeight: '700', color: C.ink },
-  btn: { minHeight: 48, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnSmall: { minHeight: 40, paddingHorizontal: 12, borderRadius: 12 },
+  btn: { minHeight: 48, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  btnSmall: { minHeight: 40, paddingHorizontal: 12, borderRadius: 13 },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btnText: { fontSize: 15, fontWeight: '700' },
-  tilePress: { flexBasis: '47%', flexGrow: 1 },
+  tilePress: { flexBasis: '47%', flexGrow: 1, alignSelf: 'stretch' },
   tile: {
-    borderRadius: 20,
+    width: '100%',
+    flex: 1,
+    borderRadius: 22,
     padding: 14,
     gap: 10,
-    minHeight: 108,
+    minHeight: 114,
+    justifyContent: 'center',
   },
-  tileGlass: { overflow: 'hidden' },
+  tileGlassSurface: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.82)', overflow: 'hidden' },
+  tileSoftShadow: { overflow: 'hidden' },
   tileFallback: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   tileText: { fontSize: 14, fontWeight: '700', color: C.ink },
   tileBadge: {
@@ -668,8 +815,8 @@ export const s = StyleSheet.create({
     color: C.ink,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  chipGlass: { overflow: 'hidden' },
+  chip: { borderRadius: 999, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center', alignItems: 'center' },
+  chipGlassSurface: { borderWidth: 1, overflow: 'hidden' },
   chipFallback: { borderWidth: 1, borderColor: C.line, backgroundColor: C.surface },
   chipText: { fontSize: 13, fontWeight: '700', color: C.ink },
   badge: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, minWidth: 26, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
@@ -678,6 +825,25 @@ export const s = StyleSheet.create({
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
   kvK: { fontSize: 13, color: C.muted, flexShrink: 0 },
   kvV: { fontSize: 13, color: C.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  swTrack: {
+    width: 50,
+    height: 30,
+    borderRadius: 15,
+    padding: 3,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  swThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    ...Platform.select({
+      ios: { shadowColor: '#000', shadowOpacity: 0.16, shadowRadius: 3, shadowOffset: { width: 0, height: 1.5 } },
+      default: { elevation: 2 },
+    }),
+  },
   toastWrap: { position: 'absolute', left: 0, right: 0, bottom: Platform.OS === 'ios' ? 90 : 74, alignItems: 'center', gap: 6, paddingHorizontal: 16 },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, maxWidth: 520, overflow: 'hidden' },
   toastFallback: { backgroundColor: C.ink },
