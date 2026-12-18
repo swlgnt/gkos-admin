@@ -10,7 +10,14 @@ function isAllowedEmbeddedHost(urlObj: URL): boolean {
   const host = urlObj.hostname.toLowerCase();
   const path = urlObj.pathname.toLowerCase();
 
-  if (host === 'challenges.cloudflare.com') return true;
+  if (
+    host === 'cloudflare.com' ||
+    host.endsWith('.cloudflare.com') ||
+    host === 'cloudflareinsights.com' ||
+    host.endsWith('.cloudflareinsights.com')
+  ) {
+    return true;
+  }
   if (host === 'maps.googleapis.com') return true;
   if ((host === 'www.google.com' || host === 'google.com' || host === 'maps.google.com') && path.includes('/maps/embed')) {
     return true;

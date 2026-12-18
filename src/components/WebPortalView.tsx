@@ -61,9 +61,15 @@ export function WebPortalView({ standalone = false }: { standalone?: boolean }) 
         ref={ref}
         source={{ uri: HOME }}
         style={[st.web, failed && { height: 0, flex: 0 }]}
+        javaScriptEnabled
+        domStorageEnabled
+        thirdPartyCookiesEnabled
+        sharedCookiesEnabled
+        allowsInlineMediaPlayback
+        originWhitelist={['*']}
+        applicationNameForUserAgent={Platform.OS === 'ios' ? 'Version/18.0 Safari/604.1' : undefined}
         pullToRefreshEnabled
         allowsBackForwardNavigationGestures
-        sharedCookiesEnabled
         setSupportMultipleWindows={false}
         contentInset={!standalone && Platform.OS === 'ios' ? { bottom: 84 } : undefined}
         onShouldStartLoadWithRequest={handleShouldStartLoad}

@@ -1,10 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Device from 'expo-device';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rpc } from '../lib/api';
 import { loginRejectionNotice, type LoginStatusReason } from '../lib/authNotice';
@@ -14,6 +14,26 @@ import { useApp } from '../lib/store';
 import { useAppTheme } from '../lib/theme';
 import { GlassSurface, supportsLiquidGlass } from './glass';
 import { Btn, C, cardDepthStyle, Field, H1, P } from './ui';
+
+function BrandIcon() {
+  const { colors } = useAppTheme();
+  return (
+    <LinearGradient
+      colors={colors.heroGrad}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[
+        a.logo,
+        Platform.select({
+          ios: { shadowColor: colors.shadowColor, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
+          default: { elevation: 5 },
+        }),
+      ]}
+    >
+      <Ionicons name="home-outline" size={28} color="#FFFFFF" />
+    </LinearGradient>
+  );
+}
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { colors } = useAppTheme();
@@ -27,7 +47,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <SafeAreaView style={a.safe}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={a.inner}>
           <View style={a.brand}>
-            <Image source={require('../../assets/icon.png')} style={a.logo} />
+            <BrandIcon />
             <Text style={[a.brandText, { color: colors.accent }]}>G Kost Admin</Text>
           </View>
           {children}
@@ -192,7 +212,19 @@ export function LoginView() {
 }
 
 /* ---------- PIN pad ---------- */
-function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: (v: string) => void }) {
+function PinPad({
+  value,
+  onChange,
+  onDone,
+  bioType = '',
+  onBioPress,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onDone: (v: string) => void;
+  bioType?: 'face' | 'fingerprint' | '';
+  onBioPress?: () => void;
+}) {
   const { colors, surface } = useAppTheme();
   const glass = surface === 'glass' && supportsLiquidGlass();
   const press = (k: string) => {
@@ -203,7 +235,7 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
     onChange(next);
     if (next.length === 6) setTimeout(() => onDone(next), 80);
   };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', 'del'];
   return (
     <View style={{ gap: 18 }}>
       <View style={a.dots}>
@@ -212,10 +244,41 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
         ))}
       </View>
       <View style={a.pad}>
-        {keys.map((k, i) =>
-          k === '' ? (
-            <View key={i} style={a.key} />
-          ) : (
+        {keys.map((k, i) => {
+          if (k === 'bio') {
+            if (!bioType || !onBioPress) return <View key={i} style={a.key} />;
+            return (
+              <Pressable
+                key={i}
+                accessibilityRole="button"
+                accessibilityLabel={bioType === 'face' ? 'Buka dengan Face ID' : 'Buka dengan sidik jari'}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  onBioPress();
+                }}
+                style={({ pressed }) => [pressed && { transform: [{ scale: 0.94 }] }]}
+              >
+                {({ pressed }) => (
+                  <GlassSurface
+                    enabled={glass}
+                    glassStyle="regular"
+                    interactive={glass}
+                    tintColor="rgba(255,255,255,0.65)"
+                    style={[a.key, a.keyGlass]}
+                    fallbackStyle={[a.keyBtn, cardDepthStyle(colors, surface, pressed)]}
+                  >
+                    {bioType === 'face' ? (
+                      <MaterialCommunityIcons name="face-recognition" size={28} color={colors.accent} />
+                    ) : (
+                      <Ionicons name="finger-print-outline" size={28} color={colors.accent} />
+                    )}
+                  </GlassSurface>
+                )}
+              </Pressable>
+            );
+          }
+
+          return (
             <Pressable
               key={i}
               onPress={() => press(k)}
@@ -230,12 +293,16 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
                   style={[a.key, a.keyGlass]}
                   fallbackStyle={[a.keyBtn, cardDepthStyle(colors, surface, pressed)]}
                 >
-                  <Text style={[a.keyText, { color: colors.ink }]}>{k === 'del' ? '⌫' : k}</Text>
+                  {k === 'del' ? (
+                    <Ionicons name="backspace-outline" size={24} color={colors.ink} />
+                  ) : (
+                    <Text style={[a.keyText, { color: colors.ink }]}>{k}</Text>
+                  )}
                 </GlassSurface>
               )}
             </Pressable>
-          )
-        )}
+          );
+        })}
       </View>
     </View>
   );
@@ -268,8 +335,12 @@ export function SetPinView() {
   return (
     <Shell>
       <View style={a.form}>
-        <H1>{first ? 'Ulangi PIN' : 'Buat PIN 6 digit'}</H1>
-        <P muted>PIN dipakai bila Face ID atau sidik jari tidak tersedia. Salah PIN {MAX_PIN_FAILS} kali menghapus login di HP ini.</P>
+        <View style={a.centerHead}>
+          <H1>{first ? 'Ulangi PIN' : 'Buat PIN 6 digit'}</H1>
+          <P muted style={a.centerText}>
+            PIN dipakai bila Face ID atau sidik jari tidak tersedia. Salah PIN {MAX_PIN_FAILS} kali menghapus login di HP ini.
+          </P>
+        </View>
         <PinPad value={value} onChange={setValue} onDone={done} />
       </View>
     </Shell>
@@ -280,7 +351,7 @@ export function SetPinView() {
 export function LockView() {
   const { setPhase, logout, toast, email } = useApp();
   const [value, setValue] = useState('');
-  const [bioLabel, setBioLabel] = useState('');
+  const [bioType, setBioType] = useState<'face' | 'fingerprint' | ''>('');
   const prompting = useRef(false);
   const autoTried = useRef(false);
 
@@ -311,13 +382,17 @@ export function LockView() {
       const types: LocalAuthentication.AuthenticationType[] = await LocalAuthentication.supportedAuthenticationTypesAsync().catch(
         () => [] as LocalAuthentication.AuthenticationType[]
       );
-      setBioLabel(
-        types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)
-          ? 'Face ID'
-          : types.length
-          ? 'Sidik jari'
-          : ''
-      );
+      if (Platform.OS === 'android') {
+        setBioType(types.length ? 'fingerprint' : '');
+      } else {
+        setBioType(
+          types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)
+            ? 'face'
+            : types.length
+            ? 'fingerprint'
+            : ''
+        );
+      }
       if (!autoTried.current) {
         autoTried.current = true;
         unlockBio();
@@ -347,10 +422,13 @@ export function LockView() {
   return (
     <Shell>
       <View style={a.form}>
-        <H1>Aplikasi terkunci</H1>
-        <P muted>{email}</P>
-        <PinPad value={value} onChange={setValue} onDone={check} />
-        {bioLabel ? <Btn title={`Buka dengan ${bioLabel}`} tone="quiet" onPress={unlockBio} /> : null}
+        <View style={a.centerHead}>
+          <H1>Aplikasi terkunci</H1>
+          <P muted style={a.centerText}>
+            {email}
+          </P>
+        </View>
+        <PinPad value={value} onChange={setValue} onDone={check} bioType={bioType} onBioPress={unlockBio} />
       </View>
     </Shell>
   );
@@ -361,11 +439,13 @@ const a = StyleSheet.create({
   safe: { flex: 1 },
   inner: { flex: 1, padding: 24, justifyContent: 'center', gap: 22 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center' },
-  logo: { width: 52, height: 52, borderRadius: 14 },
+  logo: { width: 52, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   brandText: { fontSize: 20, fontWeight: '800', color: C.accent },
   glassCard: { borderRadius: 24, padding: 20, width: '100%', maxWidth: 420, alignSelf: 'center', overflow: 'hidden' },
   glassCardFallback: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   form: { gap: 14, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  centerHead: { alignItems: 'center', gap: 4 },
+  centerText: { textAlign: 'center' },
   notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: C.roseSoft, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: '#FDA4AF' },
   noticeTitle: { color: C.rose, fontSize: 13, fontWeight: '800' },
   noticeText: { color: '#881337', fontSize: 13, lineHeight: 19 },

@@ -1,10 +1,9 @@
 {
-  "version": "1.4.3",
-  "headline": "Perbaikan ruang bawah, Log Aktivitas (HP/Web/Bot + IP & perangkat), dan Beranda Web",
+  "version": "1.4.4",
+  "headline": "Perbaikan verifikasi Cloudflare, tata letak PIN biometrik, dan icon logo dinamis",
   "items": [
-    "Merapikan kelebihan jarak (space) di bagian bawah pada halaman detail transaksi, kamar, tema web, dan layar stack lainnya di iOS & Android.",
-    "Menambahkan menu Log Aktivitas & Audit lengkap dengan asal perubahan (HP App iOS/Android, Web, Bot), alamat IP, serta informasi perangkat yang melakukan perubahan.",
-    "Memperbaiki Beranda Web di menu Lainnya agar iframe Google Maps tidak tiba-tiba membuka aplikasi Maps saat pindah tab atau lokasi.",
-    "Menghilangkan bar browser bagian atas pada tampilan Beranda Web agar lebih lega dan menyatu dengan header aplikasi."
+    "Memperbaiki widget verifikasi Cloudflare Turnstile di Beranda Web (dalam aplikasi admin) agar tidak berputar terus dengan mengaktifkan DOM storage, cookie pihak ketiga, user-agent Safari di iOS, dan mengizinkan seluruh subdomain Cloudflare.",
+    "Memindahkan tombol Face ID (iOS) / Sidik jari (Android) ke sebelah kiri angka 0 di bawah angka 7 pada keypad PIN, lengkap dengan simbol biometrik yang sesuai.",
+    "Meratakan tengah judul 'Aplikasi terkunci' dan email admin pada layar kunci serta membuat ikon logo di dalam aplikasi berubah dinamis mengikuti warna tema (termasuk warna bebas dari Color Picker)."
   ]
 }

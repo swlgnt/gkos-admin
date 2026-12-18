@@ -294,6 +294,9 @@ test('decideWebPortalNavigation keeps map iframes inside WebView and opens expli
   assert.equal(decideWebPortalNavigation({ url: 'https://maps.google.com/maps?q=-8.1,111.9&output=embed', isTopFrame: false }, host), 'allow');
   assert.equal(decideWebPortalNavigation({ url: 'https://www.google.com/maps/embed?pb=123', isTopFrame: true, navigationType: 'other' }, host), 'allow');
   assert.equal(decideWebPortalNavigation({ url: 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform', isTopFrame: true, navigationType: 'other' }, host), 'allow');
+  assert.equal(decideWebPortalNavigation({ url: 'https://static.cloudflareinsights.com/beacon.min.js', isTopFrame: true, navigationType: 'other' }, host), 'allow');
+  assert.equal(decideWebPortalNavigation({ url: 'https://sub.cloudflare.com/turnstile/v0/api.js', isTopFrame: true, navigationType: 'other' }, host), 'allow');
+  assert.equal(decideWebPortalNavigation({ url: 'about:srcdoc', isTopFrame: true }, host), 'allow');
   // Non-click automatic redirect to external Maps must be blocked, not opened externally
   assert.equal(decideWebPortalNavigation({ url: 'https://maps.apple.com/?ll=-8.1,111.9', isTopFrame: true, navigationType: 'other' }, host), 'block');
   assert.equal(decideWebPortalNavigation({ url: 'https://www.google.com/maps/search/?api=1&query=gkost', isTopFrame: true, navigationType: 'other' }, host), 'block');
