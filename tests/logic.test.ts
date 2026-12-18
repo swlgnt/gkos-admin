@@ -16,6 +16,7 @@ import {
   normalizeTabOrder,
 } from '../src/lib/tabPrefsLogic';
 import { createTabTapTracker } from '../src/lib/tabTapTracker';
+import { isFromTenantApp, stripTenantAppTag, TENANT_APP_SOURCE_TAG } from '../src/lib/tenantSource';
 import {
   APP_PALETTE_LIST,
   DEFAULT_APP_THEME,
@@ -266,6 +267,13 @@ test('release-notes.json matches app.json version and contains no em dashes', ()
   const notes = JSON.parse(fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8'));
   assert.equal(notes.version, appJson.expo.version);
   assert.ok(typeof notes.headline === 'string' && notes.headline.length > 10);
-  assert.ok(Array.isArray(notes.items) && notes.items.length >= 4);
+  assert.ok(Array.isArray(notes.items) && notes.items.length >= 2);
   assert.ok(!JSON.stringify(notes).includes('\u2014'));
+});
+
+test('tenantSource detects and strips [via APK Penghuni] cleanly', () => {
+  assert.equal(isFromTenantApp(`Titip barang · ${TENANT_APP_SOURCE_TAG}`), true);
+  assert.equal(isFromTenantApp('Booking dari browser'), false);
+  assert.equal(stripTenantAppTag(`Titip barang · ${TENANT_APP_SOURCE_TAG}`), 'Titip barang');
+  assert.equal(stripTenantAppTag(TENANT_APP_SOURCE_TAG), '');
 });

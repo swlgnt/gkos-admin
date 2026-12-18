@@ -5,6 +5,7 @@ import { TextInput, View } from 'react-native';
 import { Badge, C, Card, Chips, Empty, IconBubble, P, Row, Screen, s } from '../../components/ui';
 import { orderTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
+import { isFromTenantApp } from '../../lib/tenantSource';
 import { useAppTheme } from '../../lib/theme';
 import { formatRp, orderStatusLabel, padRoom } from '../../shared/format';
 import { orderMatchesSearch } from '../../shared/orderSearch';
@@ -68,6 +69,7 @@ export default function Orders() {
       {list.length === 0 ? <Empty icon="receipt-outline" text="Tidak ada pesanan untuk filter ini." /> : null}
       {list.map((o) => {
         const tone = orderTone(o.status);
+        const fromTenantApp = isFromTenantApp(o.notes);
         return (
           <Card key={o.invoiceId} onPress={() => router.push(`/order/${o.invoiceId}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <IconBubble name={o.status === 'WAITING_VERIFICATION' ? 'receipt' : o.status === 'PAID' ? 'checkmark-circle' : 'time'} tone={tone} />
@@ -81,11 +83,14 @@ export default function Orders() {
               <P size={13} muted numberOfLines={1}>
                 {o.invoiceId} · {o.months} bln · {o.payType}
               </P>
-              <Row style={{ justifyContent: 'space-between' }}>
+              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
                 <P size={14} bold color={colors.accent}>
                   {formatRp(o.payAmount)}
                 </P>
-                <Badge text={orderStatusLabel(o.status)} tone={tone} />
+                <Row style={{ gap: 6 }}>
+                  {fromTenantApp ? <Badge text="APK Penghuni" tone="sky" /> : null}
+                  <Badge text={orderStatusLabel(o.status)} tone={tone} />
+                </Row>
               </Row>
             </View>
           </Card>

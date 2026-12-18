@@ -1,10 +1,8 @@
 {
-  "version": "1.4.1",
-  "headline": "Tema baru Soft 3D Pastel, pemilih warna bebas sesuka hati, perbaikan Liquid Glass, dan sakelar tab simetris",
+  "version": "1.4.2",
+  "headline": "Penanda sumber APK Penghuni pada pesanan dan kritik & saran (iOS & Android)",
   "items": [
-    "Tambahan gaya tema baru Soft 3D Pastel (latar pastel cerah, kartu mengambang lembut, ubin pastel bergradasi) dan preset warna Biru Cerah.",
-    "Pemilih warna bebas sesuka hati di Pengaturan aplikasi menggunakan slider spektrum warna, slider kecerahan, serta input kode warna HEX.",
-    "Perbaikan menyeluruh tema Liquid Glass agar seluruh kartu, daftar kamar, chip, dan ubin memiliki ukuran seragam serta rapi di semua halaman.",
-    "Perbaikan sakelar (toggle) pengaturan tab dan pengaturan lainnya agar sejajar simetris tepat di tengah kartu pada iOS dan Android."
+    "Menampilkan lencana 'APK Penghuni' secara otomatis pada daftar pesanan, detail pesanan, serta kritik & saran yang dikirim dari aplikasi penghuni G Kost APK.",
+    "Membersihkan tag internal sumber dari tampilan catatan pesanan agar tetap rapi dibaca pengelola."
   ]
 }

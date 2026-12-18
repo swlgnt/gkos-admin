@@ -4,6 +4,7 @@ import { Alert, Linking } from 'react-native';
 import { Badge, Btn, Card, Empty, H1, KeyVal, P, Row, Screen } from '../../components/ui';
 import { orderTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
+import { isFromTenantApp, stripTenantAppTag } from '../../lib/tenantSource';
 import { fmtWibShort, formatRp, orderStatusLabel, padRoom, waToNumberUrl } from '../../shared/format';
 import { buildOrderWaReminderMessage } from '../../shared/waTemplates';
 
@@ -27,6 +28,8 @@ export default function OrderDetail() {
     );
   }
   const pending = o.status === 'WAITING_TRANSFER' || o.status === 'WAITING_VERIFICATION';
+  const fromTenantApp = isFromTenantApp(o.notes);
+  const cleanNotes = stripTenantAppTag(o.notes);
 
   const run = async (key: string, label: string, fn: string, ...args: unknown[]) => {
     setBusy(key);
@@ -65,8 +68,11 @@ export default function OrderDetail() {
   return (
     <Screen>
       <Card>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Badge text={orderStatusLabel(o.status)} tone={orderTone(o.status)} />
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <Row style={{ gap: 6 }}>
+            <Badge text={orderStatusLabel(o.status)} tone={orderTone(o.status)} />
+            {fromTenantApp ? <Badge text="APK Penghuni" tone="sky" /> : null}
+          </Row>
           <P muted size={12}>
             {o.invoiceId}
           </P>
@@ -74,6 +80,7 @@ export default function OrderDetail() {
         <H1>
           Kamar {padRoom(o.room)} · {o.name}
         </H1>
+        <KeyVal k="Sumber" v={fromTenantApp ? 'APK Penghuni' : 'Web'} />
         <KeyVal k="Tujuan" v={PURPOSE[o.purpose] || o.purpose} />
         <KeyVal k="Paket" v={`${o.months} bulan (${o.payType})`} />
         <KeyVal k="Dibayar sekarang" v={formatRp(o.payAmount)} />
@@ -83,7 +90,7 @@ export default function OrderDetail() {
         {pending ? <KeyVal k="Batas transfer" v={fmtWibShort(o.expiresAt)} /> : null}
         <KeyVal k="WhatsApp" v={o.phone || '-'} />
         <KeyVal k="Email" v={o.email || '-'} />
-        {o.notes ? <P size={13}>Catatan: {o.notes}</P> : null}
+        {cleanNotes ? <P size={13}>Catatan: {cleanNotes}</P> : null}
       </Card>
 
       {o.proofUrl ? <Btn tone="quiet" icon="image-outline" title="Lihat foto bukti transfer" onPress={() => Linking.openURL(o.proofUrl as string)} /> : null}
