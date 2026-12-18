@@ -124,6 +124,7 @@ export default function Keuangan() {
       </Card>
 
       <Btn icon="add-circle-outline" title="Catat transaksi" onPress={() => router.push('/finance-new')} />
+      <Btn tone="quiet" icon="time-outline" title="Lihat log aktivitas & audit" onPress={() => router.push('/audit-logs')} />
 
       <Card>
         <P bold>Grafik pemasukan & pengeluaran</P>

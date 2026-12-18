@@ -220,6 +220,9 @@ export interface AuditLogRecord {
   before: string;
   after: string;
   reason: string;
+  channel?: string;
+  ip?: string;
+  device?: string;
 }
 
 export interface HistoryRecord {

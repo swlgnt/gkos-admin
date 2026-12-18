@@ -5,12 +5,31 @@
 export const API_BASE = 'https://griyakos.vercel.app';
 export const MIN_BACKEND_VERSION = '2026-12-17.1';
 export const ADMIN_APP_KEY_HEADER = 'X-GKos-App-Key';
+export const ADMIN_APP_PLATFORM_HEADER = 'X-GKos-Platform';
+export const ADMIN_APP_DEVICE_HEADER = 'X-GKos-Device';
 // Must use static dot-notation so Expo Metro inlines EXPO_PUBLIC_ADMIN_APP_KEY at bundle time.
 const BAKED_ADMIN_APP_KEY = (process.env.EXPO_PUBLIC_ADMIN_APP_KEY || '').trim();
 
+export interface RpcDeviceMeta {
+  platform?: string;
+  device?: string;
+}
+
+let registeredDeviceMeta: RpcDeviceMeta = {};
+
+export function setRpcDeviceMeta(meta: RpcDeviceMeta): void {
+  registeredDeviceMeta = {
+    platform: String(meta.platform || '').trim(),
+    device: String(meta.device || '').trim(),
+  };
+}
+
 const TIMEOUT_MS = 45_000;
 
-export function buildRpcHeaders(appKey: string = BAKED_ADMIN_APP_KEY): Record<string, string> {
+export function buildRpcHeaders(
+  appKey: string = BAKED_ADMIN_APP_KEY,
+  meta: RpcDeviceMeta = registeredDeviceMeta
+): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
@@ -19,6 +38,14 @@ export function buildRpcHeaders(appKey: string = BAKED_ADMIN_APP_KEY): Record<st
   const cleanKey = String(appKey || '').trim();
   if (cleanKey) {
     headers[ADMIN_APP_KEY_HEADER] = cleanKey;
+  }
+  const cleanPlatform = String(meta?.platform || '').trim();
+  if (cleanPlatform) {
+    headers[ADMIN_APP_PLATFORM_HEADER] = cleanPlatform;
+  }
+  const cleanDevice = String(meta?.device || '').trim();
+  if (cleanDevice) {
+    headers[ADMIN_APP_DEVICE_HEADER] = cleanDevice;
   }
   return headers;
 }

@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { ADMIN_APP_KEY_HEADER, backendIsOutdated, buildRpcHeaders } from '../src/lib/api';
+import {
+  ADMIN_APP_DEVICE_HEADER,
+  ADMIN_APP_KEY_HEADER,
+  ADMIN_APP_PLATFORM_HEADER,
+  backendIsOutdated,
+  buildRpcHeaders,
+} from '../src/lib/api';
+import { formatAdminDeviceLabel } from '../src/lib/deviceLabel';
+import { decideWebPortalNavigation } from '../src/lib/webPortalGuard';
 import { monthSummary, needsBilling } from '../src/lib/derive';
 import { loginRejectionNotice } from '../src/lib/authNotice';
 import { DEFAULT_PREFS, diffPulse, type PulsePayload } from '../src/lib/pulseDiff';
@@ -276,4 +284,53 @@ test('tenantSource detects and strips [via APK Penghuni] cleanly', () => {
   assert.equal(isFromTenantApp('Booking dari browser'), false);
   assert.equal(stripTenantAppTag(`Titip barang · ${TENANT_APP_SOURCE_TAG}`), 'Titip barang');
   assert.equal(stripTenantAppTag(TENANT_APP_SOURCE_TAG), '');
+});
+
+test('decideWebPortalNavigation keeps map iframes inside WebView and opens explicit external links', () => {
+  const host = 'griyakos.vercel.app';
+  // Same-host navigation
+  assert.equal(decideWebPortalNavigation({ url: 'https://griyakos.vercel.app/#lokasi', isTopFrame: true, navigationType: 'click' }, host), 'allow');
+  // Subframe Google Maps embed MUST stay inside WebView
+  assert.equal(decideWebPortalNavigation({ url: 'https://maps.google.com/maps?q=-8.1,111.9&output=embed', isTopFrame: false }, host), 'allow');
+  assert.equal(decideWebPortalNavigation({ url: 'https://www.google.com/maps/embed?pb=123', isTopFrame: true, navigationType: 'other' }, host), 'allow');
+  assert.equal(decideWebPortalNavigation({ url: 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform', isTopFrame: true, navigationType: 'other' }, host), 'allow');
+  // Non-click automatic redirect to external Maps must be blocked, not opened externally
+  assert.equal(decideWebPortalNavigation({ url: 'https://maps.apple.com/?ll=-8.1,111.9', isTopFrame: true, navigationType: 'other' }, host), 'block');
+  assert.equal(decideWebPortalNavigation({ url: 'https://www.google.com/maps/search/?api=1&query=gkost', isTopFrame: true, navigationType: 'other' }, host), 'block');
+  // Explicit user click to external app links opens externally
+  assert.equal(decideWebPortalNavigation({ url: 'https://www.google.com/maps/search/?api=1&query=gkost', isTopFrame: true, navigationType: 'click' }, host), 'external');
+  assert.equal(decideWebPortalNavigation({ url: 'https://wa.me/6281234567890', isTopFrame: true, navigationType: 'click' }, host), 'external');
+  assert.equal(decideWebPortalNavigation({ url: 'tel:081234567890', isTopFrame: true, navigationType: 'click' }, host), 'external');
+});
+
+test('formatAdminDeviceLabel and buildRpcHeaders include platform and device info cleanly', () => {
+  assert.equal(
+    formatAdminDeviceLabel({
+      brand: 'Apple',
+      modelName: 'iPhone 15 Pro',
+      osName: 'iOS',
+      osVersion: '26.2',
+      platform: 'ios',
+      appVersion: '1.4.3',
+    }),
+    'iPhone 15 Pro · iOS 26.2 · App v1.4.3'
+  );
+  assert.equal(
+    formatAdminDeviceLabel({
+      brand: 'Samsung',
+      modelName: 'SM-S918B',
+      osName: 'Android',
+      osVersion: '15',
+      platform: 'android',
+      appVersion: '1.4.3',
+    }),
+    'Samsung SM-S918B · Android 15 · App v1.4.3'
+  );
+  const headers = buildRpcHeaders('secret-key-123', {
+    platform: 'ios',
+    device: 'iPhone 15 Pro · iOS 26.2 · App v1.4.3',
+  });
+  assert.equal(headers[ADMIN_APP_KEY_HEADER], 'secret-key-123');
+  assert.equal(headers[ADMIN_APP_PLATFORM_HEADER], 'ios');
+  assert.equal(headers[ADMIN_APP_DEVICE_HEADER], 'iPhone 15 Pro · iOS 26.2 · App v1.4.3');
 });

@@ -1,8 +1,10 @@
 {
-  "version": "1.4.2",
-  "headline": "Penanda sumber APK Penghuni pada pesanan dan kritik & saran (iOS & Android)",
+  "version": "1.4.3",
+  "headline": "Perbaikan ruang bawah, Log Aktivitas (HP/Web/Bot + IP & perangkat), dan Beranda Web",
   "items": [
-    "Menampilkan lencana 'APK Penghuni' secara otomatis pada daftar pesanan, detail pesanan, serta kritik & saran yang dikirim dari aplikasi penghuni G Kost APK.",
-    "Membersihkan tag internal sumber dari tampilan catatan pesanan agar tetap rapi dibaca pengelola."
+    "Merapikan kelebihan jarak (space) di bagian bawah pada halaman detail transaksi, kamar, tema web, dan layar stack lainnya di iOS & Android.",
+    "Menambahkan menu Log Aktivitas & Audit lengkap dengan asal perubahan (HP App iOS/Android, Web, Bot), alamat IP, serta informasi perangkat yang melakukan perubahan.",
+    "Memperbaiki Beranda Web di menu Lainnya agar iframe Google Maps tidak tiba-tiba membuka aplikasi Maps saat pindah tab atau lokasi.",
+    "Menghilangkan bar browser bagian atas pada tampilan Beranda Web agar lebih lega dan menyatu dengan header aplikasi."
   ]
 }

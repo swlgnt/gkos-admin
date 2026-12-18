@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +8,8 @@ import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LockView, LoginView, SetPinView } from '../components/auth';
 import { ToastHost } from '../components/ui';
+import { setRpcDeviceMeta } from '../lib/api';
+import { formatAdminDeviceLabel } from '../lib/deviceLabel';
 import '../lib/notify'; // defines the background task at startup
 import { AppProvider, useApp } from '../lib/store';
 import { ThemeProvider, useAppTheme } from '../lib/theme';
@@ -61,12 +65,21 @@ function AppShell() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="web" options={{ title: 'Beranda Web' }} />
+        <Stack.Screen
+          name="web"
+          options={{
+            title: 'Beranda Web',
+            headerTransparent: false,
+            headerBlurEffect: undefined,
+            headerStyle: { backgroundColor: colors.bg },
+          }}
+        />
         <Stack.Screen name="room-pricing" options={{ title: 'Harga & diskon kamar' }} />
         <Stack.Screen name="web-theme" options={{ title: 'Tema web global' }} />
         <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />
         <Stack.Screen name="room/[number]" options={{ title: 'Detail kamar' }} />
         <Stack.Screen name="finance-new" options={{ title: 'Catat keuangan' }} />
+        <Stack.Screen name="audit-logs" options={{ title: 'Log aktivitas' }} />
         <Stack.Screen name="repairs" options={{ title: 'Laporan perbaikan' }} />
         <Stack.Screen name="repair/[id]" options={{ title: 'Perbaikan' }} />
         <Stack.Screen name="calendar" options={{ title: 'Kalender hunian' }} />
@@ -83,6 +96,21 @@ function AppShell() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    setRpcDeviceMeta({
+      platform: Platform.OS,
+      device: formatAdminDeviceLabel({
+        brand: Device.brand,
+        modelName: Device.modelName,
+        deviceName: Device.deviceName,
+        osName: Device.osName,
+        osVersion: Device.osVersion,
+        platform: Platform.OS,
+        appVersion: Constants.expoConfig?.version,
+      }),
+    });
+  }, []);
+
   return (
     <SafeAreaProvider>
       <ThemeProvider>

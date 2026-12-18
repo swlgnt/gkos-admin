@@ -66,6 +66,13 @@ export default function More() {
       <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/keuangan')} />
       <ListItem icon="add-circle-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
       <ListItem
+        icon="time-outline"
+        tone="soft"
+        title="Log aktivitas & audit"
+        subtitle="Riwayat perubahan beserta asal (HP/Web/Bot), IP, dan perangkat."
+        onPress={() => router.push('/audit-logs')}
+      />
+      <ListItem
         icon="construct-outline"
         tone="sky"
         title="Laporan perbaikan"

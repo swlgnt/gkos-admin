@@ -17,7 +17,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../lib/store';
 import { useTabAction } from '../lib/tabActions';
 import type { TabName } from '../lib/tabPrefsLogic';
@@ -134,8 +134,17 @@ export function Screen({
   tabName?: TabName;
 }) {
   const { colors, surface } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [pulling, setPulling] = useState(false);
+
+  const bottomPad = tabScreen
+    ? Platform.OS === 'ios'
+      ? Math.max(insets.bottom, 16) + 64
+      : 18
+    : Platform.OS === 'ios'
+      ? 20
+      : Math.max(insets.bottom, 8) + 14;
 
   const pull = useCallback(async () => {
     if (!onRefresh) return;
@@ -185,7 +194,7 @@ export function Screen({
         ref={scrollRef}
         scrollEnabled={scrollEnabled}
         style={[s.screen, { backgroundColor: 'transparent' }]}
-        contentContainerStyle={padded ? s.content : { paddingBottom: Platform.OS === 'ios' ? 110 : 40 }}
+        contentContainerStyle={padded ? [s.content, { paddingBottom: bottomPad }] : { paddingBottom: bottomPad }}
         contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? (showIosTabHeader ? 'never' : 'automatic') : undefined}
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={pulling} onRefresh={pull} tintColor={colors.accent} colors={[colors.accent]} /> : undefined}
@@ -744,7 +753,7 @@ export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   iosHeaderWrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, backgroundColor: C.bg },
   iosHeaderTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.4 },
-  content: { padding: 16, gap: 12, paddingBottom: Platform.OS === 'ios' ? 110 : 40 },
+  content: { padding: 16, gap: 12 },
   cardPressWrap: { width: '100%', alignSelf: 'stretch' },
   card: { width: '100%', alignSelf: 'stretch', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
   cardGlassSurface: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.82)', overflow: 'hidden' },
