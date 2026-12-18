@@ -6,6 +6,7 @@ import { FinanceChart } from '../../components/FinanceChart';
 import { Btn, C, Card, Chips, Empty, H2, IconBubble, P, Row, s as ui, Screen, type IconName, type Tone5 } from '../../components/ui';
 import { billingOf, categoryBreakdown, financeMonths, monthLabel, monthlySeries, monthSummary, sortedRooms } from '../../lib/derive';
 import { useApp } from '../../lib/store';
+import { useAppTheme } from '../../lib/theme';
 import { fmtDate, formatRp, padRoom, todayWibIso } from '../../shared/format';
 import type { FinanceRecord } from '../../shared/types';
 
@@ -47,6 +48,7 @@ function CategoryBars({ title, rows, color }: { title: string; rows: { category:
 
 export default function Keuangan() {
   const { account, refresh } = useApp();
+  const { colors } = useAppTheme();
   const months = useMemo(() => financeMonths(account), [account]);
   const [period, setPeriod] = useState<string>(todayWibIso().slice(0, 7));
   const [txFilter, setTxFilter] = useState<TxFilter>('all');
@@ -86,7 +88,7 @@ export default function Keuangan() {
   }, [account, period, txFilter, q]);
 
   return (
-    <Screen tabScreen title="Keuangan" onRefresh={() => refresh()}>
+    <Screen tabScreen tabName="keuangan" title="Keuangan" onRefresh={() => refresh()}>
       <Chips
         scroll
         value={period}
@@ -98,26 +100,26 @@ export default function Keuangan() {
       />
 
       <Card>
-        <Text style={ks.periodTitle}>{monthLabel(period)}</Text>
+        <Text style={[ks.periodTitle, { color: colors.muted }]}>{monthLabel(period)}</Text>
         <View style={ks.money}>
-          <View style={[ks.moneyBox, { backgroundColor: C.accentSoft }]}>
+          <View style={[ks.moneyBox, { backgroundColor: colors.accentSoft }]}>
             <Row>
-              <Ionicons name="arrow-down-circle" size={16} color={C.accent2} />
-              <Text style={ks.moneyL}>Pemasukan</Text>
+              <Ionicons name="arrow-down-circle" size={16} color={colors.accent2} />
+              <Text style={[ks.moneyL, { color: colors.ink }]}>Pemasukan</Text>
             </Row>
-            <Text style={[ks.moneyN, { color: C.accent }]}>{formatRp(sum.income)}</Text>
+            <Text style={[ks.moneyN, { color: colors.accent }]}>{formatRp(sum.income)}</Text>
           </View>
-          <View style={[ks.moneyBox, { backgroundColor: C.amberSoft }]}>
+          <View style={[ks.moneyBox, { backgroundColor: colors.amberSoft }]}>
             <Row>
-              <Ionicons name="arrow-up-circle" size={16} color={C.amber} />
-              <Text style={ks.moneyL}>Pengeluaran</Text>
+              <Ionicons name="arrow-up-circle" size={16} color={colors.amber} />
+              <Text style={[ks.moneyL, { color: colors.ink }]}>Pengeluaran</Text>
             </Row>
-            <Text style={[ks.moneyN, { color: C.amber }]}>{formatRp(sum.expense)}</Text>
+            <Text style={[ks.moneyN, { color: colors.amber }]}>{formatRp(sum.expense)}</Text>
           </View>
         </View>
         <View style={ks.netRow}>
-          <Text style={ks.netL}>Selisih</Text>
-          <Text style={[ks.netN, { color: sum.net >= 0 ? C.accent : C.rose }]}>{formatRp(sum.net)}</Text>
+          <Text style={[ks.netL, { color: colors.muted }]}>Selisih</Text>
+          <Text style={[ks.netN, { color: sum.net >= 0 ? colors.accent : colors.rose }]}>{formatRp(sum.net)}</Text>
         </View>
       </Card>
 
@@ -172,8 +174,8 @@ export default function Keuangan() {
       )}
 
       <H2>Transaksi</H2>
-      <View style={[ui.input, { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0 }]}>
-        <Ionicons name="search" size={18} color={C.muted} />
+      <View style={[ui.input, { borderColor: colors.line, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0 }]}>
+        <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           value={q}
           onChangeText={(t) => {
@@ -185,7 +187,7 @@ export default function Keuangan() {
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
-          style={{ flex: 1, fontSize: 16, color: C.ink, minHeight: 46 }}
+          style={{ flex: 1, fontSize: 16, color: colors.ink, minHeight: 46 }}
         />
       </View>
       <Chips<TxFilter>

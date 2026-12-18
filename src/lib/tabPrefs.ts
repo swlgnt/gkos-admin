@@ -1,42 +1,96 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { Platform } from 'react-native';
+import {
+  DEFAULT_HIDDEN_TABS,
+  DEFAULT_TAB_ORDER,
+  firstVisibleTab,
+  moveTabInOrder,
+  normalizeHiddenTabs,
+  normalizeTabOrder,
+  TAB_CHOICES,
+  type ConfigurableTabName,
+  type TabName,
+} from './tabPrefsLogic';
 
-/** Bottom tabs the admin can show or hide. "Lainnya" always stays, since tab settings live there. */
-export const TAB_CHOICES = [
-  { name: 'beranda', title: 'Beranda', note: 'Halaman depan web' },
-  { name: 'index', title: 'Hari ini', note: 'Yang perlu ditindaklanjuti' },
-  { name: 'orders', title: 'Pesanan', note: 'Pesanan dan bukti transfer' },
-  { name: 'rooms', title: 'Kamar', note: 'Peta dan daftar kamar' },
-  { name: 'keuangan', title: 'Keuangan', note: 'Ringkasan, grafik, transaksi, tunggakan' },
-] as const;
+export {
+  DEFAULT_HIDDEN_TABS,
+  DEFAULT_TAB_ORDER,
+  firstVisibleTab,
+  moveTabInOrder,
+  TAB_CHOICES,
+  type ConfigurableTabName,
+  type TabName,
+};
 
-export type TabName = (typeof TAB_CHOICES)[number]['name'] | 'more';
+const KEY_V2 = 'gkos.tabs.prefs.v2';
+const LEGACY_KEY = 'gkos.tabs.hidden.v1';
 
-const KEY = 'gkos.tabs.hidden.v1';
-const DEFAULT_HIDDEN: TabName[] = Platform.OS === 'ios' ? ['beranda'] : [];
-let hidden: TabName[] = [...DEFAULT_HIDDEN];
-let loaded = false;
+interface TabPrefsSnapshot {
+  hidden: ConfigurableTabName[];
+  order: ConfigurableTabName[];
+  loaded: boolean;
+}
+
+let snapshot: TabPrefsSnapshot = {
+  hidden: [...DEFAULT_HIDDEN_TABS],
+  order: [...DEFAULT_TAB_ORDER],
+  loaded: false,
+};
+
 const listeners = new Set<() => void>();
 
 function emit() {
   for (const l of listeners) l();
 }
 
+async function persist(hidden: ConfigurableTabName[], order: ConfigurableTabName[]) {
+  snapshot = { hidden, order, loaded: true };
+  emit();
+  try {
+    await AsyncStorage.setItem(KEY_V2, JSON.stringify({ hidden, order }));
+  } catch {
+    // Kept in memory even if AsyncStorage fails
+  }
+}
+
 async function load() {
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (raw === null) {
-      hidden = [...DEFAULT_HIDDEN];
-    } else {
-      const arr = JSON.parse(raw) as unknown;
-      const valid = new Set<string>(TAB_CHOICES.map((t) => t.name));
-      hidden = Array.isArray(arr) ? (arr.filter((x) => typeof x === 'string' && valid.has(x)) as TabName[]) : [];
+    const rawV2 = await AsyncStorage.getItem(KEY_V2);
+    if (rawV2 !== null) {
+      const parsed = JSON.parse(rawV2) as { hidden?: unknown; order?: unknown } | null;
+      const order = normalizeTabOrder(parsed?.order);
+      const hidden = normalizeHiddenTabs(parsed?.hidden);
+      snapshot = { hidden, order, loaded: true };
+      emit();
+      return;
+    }
+
+    const legacyRaw = await AsyncStorage.getItem(LEGACY_KEY);
+    if (legacyRaw !== null) {
+      const legacyArr = JSON.parse(legacyRaw) as unknown;
+      const mergedHidden = Array.isArray(legacyArr)
+        ? normalizeHiddenTabs([...legacyArr, 'beranda'])
+        : [...DEFAULT_HIDDEN_TABS];
+      snapshot = {
+        hidden: mergedHidden,
+        order: [...DEFAULT_TAB_ORDER],
+        loaded: true,
+      };
+      emit();
+      AsyncStorage.setItem(
+        KEY_V2,
+        JSON.stringify({ hidden: snapshot.hidden, order: snapshot.order })
+      ).catch(() => {});
+      return;
     }
   } catch {
-    hidden = [...DEFAULT_HIDDEN];
+    // Fallback to defaults
   }
-  loaded = true;
+  snapshot = {
+    hidden: [...DEFAULT_HIDDEN_TABS],
+    order: [...DEFAULT_TAB_ORDER],
+    loaded: true,
+  };
   emit();
 }
 load();
@@ -46,30 +100,31 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
-export function useHiddenTabs(): { hidden: TabName[]; loaded: boolean } {
-  const h = useSyncExternalStore(subscribe, () => hidden);
-  const l = useSyncExternalStore(subscribe, () => loaded);
-  return { hidden: h, loaded: l };
+export function useTabPrefs(): TabPrefsSnapshot {
+  return useSyncExternalStore(subscribe, () => snapshot);
+}
+
+export function useHiddenTabs(): { hidden: ConfigurableTabName[]; loaded: boolean } {
+  const s = useTabPrefs();
+  return { hidden: s.hidden, loaded: s.loaded };
 }
 
 /** Shows or hides a tab. At least one tab besides "Lainnya" stays visible. */
 export async function setTabVisible(name: TabName, visible: boolean): Promise<boolean> {
   if (name === 'more') return false;
-  const next = visible ? hidden.filter((n) => n !== name) : Array.from(new Set([...hidden, name]));
+  const next = visible
+    ? snapshot.hidden.filter((n) => n !== name)
+    : Array.from(new Set([...snapshot.hidden, name]));
   if (next.length >= TAB_CHOICES.length) return false;
-  hidden = next;
-  emit();
-  try {
-    await AsyncStorage.setItem(KEY, JSON.stringify(hidden));
-  } catch {
-    // Kept in memory for this session even if storage fails.
-  }
+  await persist(next, snapshot.order);
   return true;
 }
 
-/** Path of the first visible tab, used when the default "Hari ini" is hidden. */
-export function firstVisibleTab(h: TabName[]): string {
-  const t = TAB_CHOICES.find((c) => !h.includes(c.name));
-  if (!t) return '/more';
-  return t.name === 'index' ? '/' : `/${t.name}`;
+export async function setTabOrder(nextOrder: ConfigurableTabName[]): Promise<void> {
+  const clean = normalizeTabOrder(nextOrder);
+  await persist(snapshot.hidden, clean);
+}
+
+export async function resetTabPrefs(): Promise<void> {
+  await persist([...DEFAULT_HIDDEN_TABS], [...DEFAULT_TAB_ORDER]);
 }

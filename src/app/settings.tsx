@@ -1,18 +1,24 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking } from 'react-native';
-import { Badge, Btn, Card, H2, KeyVal, P, Row, Screen, SwitchRow } from '../components/ui';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { TabOrderEditor } from '../components/TabOrderEditor';
+import { Badge, Btn, Card, Chips, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../components/ui';
 import { API_BASE, backendIsOutdated } from '../lib/api';
 import { DEFAULT_PREFS, getNotifyPrefs, runPulse, setNotifyPrefs, setupNotifications, type NotifyPrefs } from '../lib/notify';
 import { useApp } from '../lib/store';
+import { useAppTheme } from '../lib/theme';
+import { APP_PALETTE_LIST, APP_SURFACE_STYLES, type AppSurfaceStyle } from '../lib/themePresets';
 import { currentVersionLabel } from '../lib/update';
 import type { AdminDeviceRecord } from '../shared/types';
 
 export default function Settings() {
-  const { email, adminName, call, logout, setPhase, toast, pulse } = useApp();
+  const { account, email, adminName, call, logout, setPhase, toast, pulse } = useApp();
+  const { palette, surface, colors, setPalette, setSurface } = useAppTheme();
   const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
   const [devices, setDevices] = useState<AdminDeviceRecord[] | null>(null);
   const [busy, setBusy] = useState('');
+  const [draggingTabs, setDraggingTabs] = useState(false);
 
   const loadDevices = useCallback(async () => {
     try {
@@ -75,8 +81,11 @@ export default function Settings() {
       { text: 'Keluar', style: 'destructive', onPress: () => logout(true) },
     ]);
 
+  const currentSurfaceMeta = APP_SURFACE_STYLES.find((s) => s.id === surface);
+  const webUi = account?.settings;
+
   return (
-    <Screen>
+    <Screen scrollEnabled={!draggingTabs}>
       <Card>
         <KeyVal k="Nama" v={adminName || '-'} />
         <KeyVal k="Akun" v={email || '-'} />
@@ -86,6 +95,69 @@ export default function Settings() {
       </Card>
 
       <Btn tone="quiet" icon="cloud-download-outline" title="Cek pembaruan aplikasi" onPress={() => router.push('/update')} />
+
+      <H2>Tampilan aplikasi</H2>
+      <Card style={{ gap: 12 }}>
+        <Label>Gaya kartu & tombol</Label>
+        <Chips<AppSurfaceStyle>
+          value={surface}
+          onChange={(v) => {
+            setSurface(v);
+          }}
+          options={APP_SURFACE_STYLES.map((x) => ({ value: x.id, label: x.label }))}
+        />
+        {currentSurfaceMeta ? (
+          <P muted size={12}>
+            {currentSurfaceMeta.note}
+          </P>
+        ) : null}
+
+        <Label>Warna tema segar & cerah</Label>
+        <View style={ss.swatchWrap}>
+          {APP_PALETTE_LIST.map((p) => {
+            const on = p.id === palette;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => setPalette(p.id)}
+                style={({ pressed }) => [
+                  ss.swatch,
+                  {
+                    backgroundColor: on ? p.accentSoft : colors.soft,
+                    borderColor: on ? p.accent : colors.line,
+                  },
+                  pressed && { transform: [{ scale: 0.96 }] },
+                ]}
+              >
+                <View style={[ss.dot, { backgroundColor: p.accent }]} />
+                <Text style={[ss.swatchText, { color: on ? p.accent : colors.ink }]}>{p.label}</Text>
+                {on ? <Ionicons name="checkmark-circle" size={16} color={p.accent} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <H2>Tema web global</H2>
+      <Card style={{ gap: 10 }}>
+        <P muted size={13}>
+          Ubah tata letak, palet warna, model kartu, dan font halaman publik griyakos.vercel.app untuk seluruh pengunjung langsung dari HP.
+        </P>
+        <KeyVal k="Tata letak aktif" v={webUi?.uiLayout || 'cove'} />
+        <KeyVal k="Palet warna web" v={webUi?.uiPalette || 'emerald'} />
+        <KeyVal k="Model kartu web" v={webUi?.uiCardStyle || 'default'} />
+        <Btn
+          small
+          icon="color-palette-outline"
+          title="Atur tampilan & tema web global"
+          onPress={() => router.push('/web-theme')}
+        />
+      </Card>
+
+      <H2>Tab di bawah</H2>
+      <Card>
+        <TabOrderEditor onDragChange={setDraggingTabs} />
+      </Card>
 
       <H2>Notifikasi</H2>
       <Card>
@@ -134,3 +206,18 @@ export default function Settings() {
     </Screen>
   );
 }
+
+const ss = StyleSheet.create({
+  swatchWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  swatch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  dot: { width: 14, height: 14, borderRadius: 7 },
+  swatchText: { fontSize: 13, fontWeight: '700' },
+});

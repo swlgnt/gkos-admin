@@ -5,6 +5,7 @@ import { TextInput, View } from 'react-native';
 import { Badge, C, Card, Chips, Empty, IconBubble, P, Row, Screen, s } from '../../components/ui';
 import { orderTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
+import { useAppTheme } from '../../lib/theme';
 import { formatRp, orderStatusLabel, padRoom } from '../../shared/format';
 import { orderMatchesSearch } from '../../shared/orderSearch';
 
@@ -12,6 +13,7 @@ type Filter = 'aktif' | 'verif' | 'transfer' | 'paid' | 'all';
 
 export default function Orders() {
   const { account, refresh } = useApp();
+  const { colors } = useAppTheme();
   const params = useLocalSearchParams<{ f?: string }>();
   const [filter, setFilter] = useState<Filter>('aktif');
   const [q, setQ] = useState('');
@@ -32,9 +34,9 @@ export default function Orders() {
   }, [account, filter, q]);
 
   return (
-    <Screen tabScreen title="Pesanan" onRefresh={() => refresh()}>
-      <View style={[s.input, { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0 }]}>
-        <Ionicons name="search" size={18} color={C.muted} />
+    <Screen tabScreen tabName="orders" title="Pesanan" onRefresh={() => refresh()}>
+      <View style={[s.input, { borderColor: colors.line, backgroundColor: colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 0 }]}>
+        <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           value={q}
           onChangeText={setQ}
@@ -43,7 +45,7 @@ export default function Orders() {
           autoCapitalize="none"
           autoCorrect={false}
           clearButtonMode="while-editing"
-          style={{ flex: 1, fontSize: 16, color: C.ink, minHeight: 46 }}
+          style={{ flex: 1, fontSize: 16, color: colors.ink, minHeight: 46 }}
         />
       </View>
       <Chips<Filter>
@@ -80,7 +82,7 @@ export default function Orders() {
                 {o.invoiceId} · {o.months} bln · {o.payType}
               </P>
               <Row style={{ justifyContent: 'space-between' }}>
-                <P size={14} bold color={C.accent}>
+                <P size={14} bold color={colors.accent}>
                   {formatRp(o.payAmount)}
                 </P>
                 <Badge text={orderStatusLabel(o.status)} tone={tone} />

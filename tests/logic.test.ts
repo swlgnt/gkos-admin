@@ -1,10 +1,22 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { ADMIN_APP_KEY_HEADER, backendIsOutdated, buildRpcHeaders } from '../src/lib/api';
 import { monthSummary, needsBilling } from '../src/lib/derive';
 import { loginRejectionNotice } from '../src/lib/authNotice';
 import { DEFAULT_PREFS, diffPulse, type PulsePayload } from '../src/lib/pulseDiff';
+import {
+  DEFAULT_HIDDEN_TABS,
+  DEFAULT_TAB_ORDER,
+  firstVisibleTab,
+  moveTabInOrder,
+  normalizeHiddenTabs,
+  normalizeTabOrder,
+} from '../src/lib/tabPrefsLogic';
+import { createTabTapTracker } from '../src/lib/tabTapTracker';
+import { APP_PALETTE_LIST, DEFAULT_APP_THEME, normalizeAppTheme } from '../src/lib/themePresets';
 import { orderMatchesSearch } from '../src/shared/orderSearch';
 import type { AccountPayload, RoomRecord } from '../src/shared/types';
 
@@ -165,4 +177,61 @@ test('buildRpcHeaders includes X-GKos-App-Key only when configured', () => {
   const withKey = buildRpcHeaders('  secret-123  ');
   assert.equal(withKey['X-GKos-Client'], 'admin-app');
   assert.equal(withKey[ADMIN_APP_KEY_HEADER], 'secret-123');
+});
+
+test('tabPrefsLogic hides beranda by default, repairs order, and moves tabs cleanly', () => {
+  assert.deepEqual(DEFAULT_HIDDEN_TABS, ['beranda']);
+  assert.deepEqual(normalizeTabOrder(['rooms', 'rooms', 'invalid', 'index']), [
+    'rooms',
+    'index',
+    'orders',
+    'keuangan',
+    'beranda',
+  ]);
+  assert.deepEqual(moveTabInOrder(DEFAULT_TAB_ORDER, 0, 2), [
+    'orders',
+    'rooms',
+    'index',
+    'keuangan',
+    'beranda',
+  ]);
+  assert.equal(firstVisibleTab(['index'], ['rooms', 'orders', 'index', 'keuangan', 'beranda']), '/rooms');
+  assert.equal(normalizeHiddenTabs(['beranda', 'index', 'orders', 'rooms', 'keuangan']).includes('index'), false);
+});
+
+test('tabTapTracker distinguishes single, double, and triple taps cleanly', () => {
+  const events: string[] = [];
+  const tracker = createTabTapTracker({
+    windowMs: 400,
+    onDoubleTap: (t) => events.push(`2:${t}`),
+    onTripleTap: (t) => events.push(`3:${t}`),
+  });
+  assert.equal(tracker.recordTap('rooms', 1000), 1);
+  assert.equal(tracker.recordTap('rooms', 1200), 2);
+  assert.equal(tracker.recordTap('rooms', 1350), 3);
+  assert.equal(tracker.recordTap('rooms', 1450), 1); // counter reset after triple tap
+  assert.equal(tracker.recordTap('rooms', 2200), 1); // outside window
+  assert.deepEqual(events, ['2:rooms', '3:rooms']);
+});
+
+test('themePresets defaults to emerald 3d and validates all 5 fresh palettes', () => {
+  assert.deepEqual(DEFAULT_APP_THEME, { palette: 'emerald', surface: '3d' });
+  assert.equal(APP_PALETTE_LIST.length, 5);
+  for (const p of APP_PALETTE_LIST) {
+    assert.equal(p.heroGrad.length, 3);
+    assert.match(p.accent, /^#[0-9A-Fa-f]{6}$/);
+    assert.match(p.bg, /^#[0-9A-Fa-f]{6}$/);
+  }
+  assert.deepEqual(normalizeAppTheme({ palette: 'ocean', surface: 'glass' }), { palette: 'ocean', surface: 'glass' });
+  assert.deepEqual(normalizeAppTheme({ palette: 'unknown', surface: 'flat' }), DEFAULT_APP_THEME);
+});
+
+test('release-notes.json matches app.json version and contains no em dashes', () => {
+  const root = path.resolve(__dirname, '..');
+  const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  const notes = JSON.parse(fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8'));
+  assert.equal(notes.version, appJson.expo.version);
+  assert.ok(typeof notes.headline === 'string' && notes.headline.length > 10);
+  assert.ok(Array.isArray(notes.items) && notes.items.length >= 4);
+  assert.ok(!JSON.stringify(notes).includes('\u2014'));
 });

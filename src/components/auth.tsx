@@ -11,22 +11,24 @@ import { loginRejectionNotice, type LoginStatusReason } from '../lib/authNotice'
 import { setupNotifications } from '../lib/notify';
 import { MAX_PIN_FAILS, getPin, getPinFails, savePin, saveDevice, setPinFails } from '../lib/secure';
 import { useApp } from '../lib/store';
+import { useAppTheme } from '../lib/theme';
 import { GlassSurface, supportsLiquidGlass } from './glass';
-import { Btn, C, Field, H1, P } from './ui';
+import { Btn, C, cardDepthStyle, Field, H1, P } from './ui';
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const { colors } = useAppTheme();
   return (
     <LinearGradient
-      colors={Platform.OS === 'ios' ? ['#DFF0E7', '#F3F6F2', '#E5F2EB'] : [C.bg, C.bg]}
+      colors={[colors.accentSoft, colors.bg, colors.soft]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={a.shell}
+      style={[a.shell, { backgroundColor: colors.bg }]}
     >
       <SafeAreaView style={a.safe}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={a.inner}>
           <View style={a.brand}>
             <Image source={require('../../assets/icon.png')} style={a.logo} />
-            <Text style={a.brandText}>G Kost Admin</Text>
+            <Text style={[a.brandText, { color: colors.accent }]}>G Kost Admin</Text>
           </View>
           {children}
         </KeyboardAvoidingView>
@@ -125,12 +127,15 @@ export function LoginView() {
     }
   };
 
+  const { colors, surface } = useAppTheme();
+  const glass = surface === 'glass' && supportsLiquidGlass();
   return (
     <Shell>
       <GlassSurface
+        enabled={glass}
         glassStyle="regular"
         tintColor="rgba(255,255,255,0.68)"
-        style={a.glassCard}
+        style={[a.glassCard, !glass && cardDepthStyle(colors, surface)]}
         fallbackStyle={a.glassCardFallback}
       >
         {step === 'id' ? (
@@ -188,7 +193,8 @@ export function LoginView() {
 
 /* ---------- PIN pad ---------- */
 function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: string) => void; onDone: (v: string) => void }) {
-  const glass = supportsLiquidGlass();
+  const { colors, surface } = useAppTheme();
+  const glass = surface === 'glass' && supportsLiquidGlass();
   const press = (k: string) => {
     Haptics.selectionAsync().catch(() => {});
     if (k === 'del') return onChange(value.slice(0, -1));
@@ -202,7 +208,7 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
     <View style={{ gap: 18 }}>
       <View style={a.dots}>
         {Array.from({ length: 6 }).map((_, i) => (
-          <View key={i} style={[a.dot, i < value.length && a.dotOn]} />
+          <View key={i} style={[a.dot, { borderColor: colors.accent }, i < value.length && { backgroundColor: colors.accent }]} />
         ))}
       </View>
       <View style={a.pad}>
@@ -215,15 +221,18 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
               onPress={() => press(k)}
               style={({ pressed }) => [pressed && { transform: [{ scale: 0.94 }] }]}
             >
-              <GlassSurface
-                glassStyle="regular"
-                interactive={glass}
-                tintColor="rgba(255,255,255,0.65)"
-                style={[a.key, a.keyGlass]}
-                fallbackStyle={a.keyBtn}
-              >
-                <Text style={a.keyText}>{k === 'del' ? '⌫' : k}</Text>
-              </GlassSurface>
+              {({ pressed }) => (
+                <GlassSurface
+                  enabled={glass}
+                  glassStyle="regular"
+                  interactive={glass}
+                  tintColor="rgba(255,255,255,0.65)"
+                  style={[a.key, a.keyGlass]}
+                  fallbackStyle={[a.keyBtn, cardDepthStyle(colors, surface, pressed)]}
+                >
+                  <Text style={[a.keyText, { color: colors.ink }]}>{k === 'del' ? '⌫' : k}</Text>
+                </GlassSurface>
+              )}
             </Pressable>
           )
         )}

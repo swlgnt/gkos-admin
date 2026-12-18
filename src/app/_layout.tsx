@@ -2,15 +2,17 @@ import * as Notifications from 'expo-notifications';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { Platform, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LockView, LoginView, SetPinView } from '../components/auth';
-import { C, ToastHost } from '../components/ui';
+import { ToastHost } from '../components/ui';
 import '../lib/notify'; // defines the background task at startup
 import { AppProvider, useApp } from '../lib/store';
+import { ThemeProvider, useAppTheme } from '../lib/theme';
 
 function Gate() {
   const { phase } = useApp();
+  const { colors } = useAppTheme();
   const lastResponse = Notifications.useLastNotificationResponse();
 
   // Tapping a notification opens the order / feedback screen once the app is unlocked.
@@ -27,8 +29,8 @@ function Gate() {
   return (
     <View style={StyleSheet.absoluteFill}>
       {phase === 'boot' ? (
-        <View style={st.boot}>
-          <ActivityIndicator color={C.accent} size="large" />
+        <View style={[st.boot, { backgroundColor: colors.bg }]}>
+          <ActivityIndicator color={colors.accent} size="large" />
         </View>
       ) : phase === 'login' ? (
         <LoginView />
@@ -41,44 +43,55 @@ function Gate() {
   );
 }
 
+function AppShell() {
+  const { colors } = useAppTheme();
+  return (
+    <AppProvider>
+      <StatusBar style="dark" />
+      <Stack
+        screenOptions={{
+          headerStyle: Platform.OS === 'ios' ? undefined : { backgroundColor: colors.bg },
+          headerTransparent: Platform.OS === 'ios',
+          headerBlurEffect: Platform.OS === 'ios' ? 'systemChromeMaterialLight' : undefined,
+          headerShadowVisible: false,
+          headerTintColor: colors.accent,
+          headerTitleStyle: { color: colors.ink, fontWeight: '800' },
+          contentStyle: { backgroundColor: colors.bg },
+          headerBackTitle: 'Kembali',
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="web" options={{ title: 'Beranda Web' }} />
+        <Stack.Screen name="room-pricing" options={{ title: 'Harga & diskon kamar' }} />
+        <Stack.Screen name="web-theme" options={{ title: 'Tema web global' }} />
+        <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />
+        <Stack.Screen name="room/[number]" options={{ title: 'Detail kamar' }} />
+        <Stack.Screen name="finance-new" options={{ title: 'Catat keuangan' }} />
+        <Stack.Screen name="repairs" options={{ title: 'Laporan perbaikan' }} />
+        <Stack.Screen name="repair/[id]" options={{ title: 'Perbaikan' }} />
+        <Stack.Screen name="calendar" options={{ title: 'Kalender hunian' }} />
+        <Stack.Screen name="announce" options={{ title: 'Pengumuman grup' }} />
+        <Stack.Screen name="feedback" options={{ title: 'Kritik & saran' }} />
+        <Stack.Screen name="settings" options={{ title: 'Pengaturan aplikasi' }} />
+        <Stack.Screen name="templates" options={{ title: 'Template WA' }} />
+        <Stack.Screen name="update" options={{ title: 'Pembaruan aplikasi' }} />
+      </Stack>
+      <Gate />
+      <ToastHost />
+    </AppProvider>
+  );
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerStyle: Platform.OS === 'ios' ? undefined : { backgroundColor: C.bg },
-            headerTransparent: Platform.OS === 'ios',
-            headerBlurEffect: Platform.OS === 'ios' ? 'systemChromeMaterialLight' : undefined,
-            headerShadowVisible: false,
-            headerTintColor: C.accent,
-            headerTitleStyle: { color: C.ink, fontWeight: '800' },
-            contentStyle: { backgroundColor: C.bg },
-            headerBackTitle: 'Kembali',
-          }}
-        >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="web" options={{ title: 'Beranda Web' }} />
-          <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />
-          <Stack.Screen name="room/[number]" options={{ title: 'Detail kamar' }} />
-          <Stack.Screen name="finance-new" options={{ title: 'Catat keuangan' }} />
-          <Stack.Screen name="repairs" options={{ title: 'Laporan perbaikan' }} />
-          <Stack.Screen name="repair/[id]" options={{ title: 'Perbaikan' }} />
-          <Stack.Screen name="calendar" options={{ title: 'Kalender hunian' }} />
-          <Stack.Screen name="announce" options={{ title: 'Pengumuman grup' }} />
-          <Stack.Screen name="feedback" options={{ title: 'Kritik & saran' }} />
-          <Stack.Screen name="settings" options={{ title: 'Pengaturan aplikasi' }} />
-          <Stack.Screen name="templates" options={{ title: 'Template WA' }} />
-          <Stack.Screen name="update" options={{ title: 'Pembaruan aplikasi' }} />
-        </Stack>
-        <Gate />
-        <ToastHost />
-      </AppProvider>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
 const st = StyleSheet.create({
-  boot: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg },
+  boot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

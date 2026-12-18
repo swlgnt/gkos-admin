@@ -2,9 +2,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Badge, C, Card, Chips, Empty, P, Row, Screen, shadow } from '../../components/ui';
+import { Badge, Btn, C, Card, cardDepthStyle, Chips, Empty, P, Row, Screen } from '../../components/ui';
 import { billingOf, graceLabel, needsBilling, sortedRooms } from '../../lib/derive';
 import { useApp } from '../../lib/store';
+import { useAppTheme } from '../../lib/theme';
 import { fmtDate, formatRp, padRoom } from '../../shared/format';
 
 type Filter = 'all' | 'Kosong' | 'Dipesan' | 'Terisi' | 'tagih' | 'paket';
@@ -15,10 +16,13 @@ const STATUS_COLOR: Record<string, string> = { Kosong: '#9CA3AF', Dipesan: '#D97
 
 export default function Rooms() {
   const { account, refresh } = useApp();
+  const { colors, surface } = useAppTheme();
   const params = useLocalSearchParams<{ f?: string }>();
   const [filter, setFilter] = useState<Filter>('all');
   const [gridW, setGridW] = useState(0);
   const cell = Math.floor((gridW - GAP * (COLS - 1)) / COLS);
+  const statusColor: Record<string, string> = { Kosong: '#9CA3AF', Dipesan: '#D97706', Terisi: colors.accent2 };
+  const activeSales = (account?.settings?.roomSales || []).filter((s) => s.enabled);
 
   useEffect(() => {
     if (params.f === 'tagih' || params.f === 'paket') setFilter(params.f);
@@ -37,14 +41,14 @@ export default function Rooms() {
   );
 
   return (
-    <Screen tabScreen title="Kamar" onRefresh={() => refresh()}>
+    <Screen tabScreen tabName="rooms" title="Kamar" onRefresh={() => refresh()}>
       {/* Mini map of all 16 rooms */}
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <P bold>Peta kamar</P>
           <Pressable onPress={() => router.push('/calendar')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Ionicons name="calendar-outline" size={16} color={C.accent} />
-            <Text style={{ color: C.accent, fontWeight: '700', fontSize: 13 }}>Kalender</Text>
+            <Ionicons name="calendar-outline" size={16} color={colors.accent} />
+            <Text style={{ color: colors.accent, fontWeight: '700', fontSize: 13 }}>Kalender</Text>
           </Pressable>
         </Row>
         {/* Measured grid: 8 equal square cells per row, numbers centred. */}
@@ -54,7 +58,7 @@ export default function Rooms() {
                 <Pressable
                   key={r.number}
                   onPress={() => router.push(`/room/${r.number}`)}
-                  style={({ pressed }) => [rs.cell, { width: cell, height: cell, backgroundColor: STATUS_COLOR[r.status] || C.muted }, pressed && { opacity: 0.8 }]}
+                  style={({ pressed }) => [rs.cell, { width: cell, height: cell, backgroundColor: statusColor[r.status] || colors.muted }, pressed && { opacity: 0.8 }]}
                 >
                   <Text style={rs.cellText}>{padRoom(r.number)}</Text>
                 </Pressable>
@@ -64,7 +68,7 @@ export default function Rooms() {
         <Row style={{ gap: 14 }}>
           {['Kosong', 'Dipesan', 'Terisi'].map((k) => (
             <Row key={k} style={{ gap: 5 }}>
-              <View style={[rs.dot, { backgroundColor: STATUS_COLOR[k] }]} />
+              <View style={[rs.dot, { backgroundColor: statusColor[k] }]} />
               <P size={12} muted>
                 {k}
               </P>
@@ -72,6 +76,25 @@ export default function Rooms() {
           ))}
         </Row>
       </Card>
+
+      <Row style={{ gap: 8 }}>
+        <Btn
+          small
+          tone="quiet"
+          icon="cash-outline"
+          title="Set Harga"
+          style={{ flex: 1 }}
+          onPress={() => router.push('/room-pricing?tab=price')}
+        />
+        <Btn
+          small
+          tone="quiet"
+          icon="pricetag-outline"
+          title={activeSales.length ? `Set Diskon (${activeSales.length})` : 'Set Diskon'}
+          style={{ flex: 1 }}
+          onPress={() => router.push('/room-pricing?tab=sale')}
+        />
+      </Row>
 
       <Chips<Filter>
         scroll
@@ -90,11 +113,12 @@ export default function Rooms() {
       {rooms.map((r) => {
         const b = billingOf(r);
         const g = graceLabel(r, account);
+        const matchedRule = r.sale || activeSales.find((s) => s.rooms.includes(r.number));
         return (
-          <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={({ pressed }) => [rs.card, shadow, pressed && { opacity: 0.88 }]}>
-            <View style={[rs.stripe, { backgroundColor: STATUS_COLOR[r.status] || C.muted }]} />
-            <View style={rs.num}>
-              <Text style={rs.numText}>{padRoom(r.number)}</Text>
+          <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={({ pressed }) => [rs.card, cardDepthStyle(colors, surface, pressed)]}>
+            <View style={[rs.stripe, { backgroundColor: statusColor[r.status] || colors.muted }]} />
+            <View style={[rs.num, { backgroundColor: colors.soft }]}>
+              <Text style={[rs.numText, { color: colors.accent }]}>{padRoom(r.number)}</Text>
             </View>
             <View style={{ flex: 1, gap: 3 }}>
               <Row style={{ justifyContent: 'space-between' }}>
@@ -108,13 +132,14 @@ export default function Rooms() {
                 {r.status !== 'Kosong' ? ` · s.d. ${fmtDate(r.end, r.precision)}` : ''}
               </P>
               {r.status !== 'Kosong' && b.remaining > 0 ? (
-                <P size={13} bold color={C.rose}>
+                <P size={13} bold color={colors.rose}>
                   Sisa tagihan {formatRp(b.remaining)}
                 </P>
               ) : null}
-              {g || r.pendingPlanMonths || r.willLeave ? (
+              {g || matchedRule || r.pendingPlanMonths || r.willLeave ? (
                 <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                   {g ? <Badge text={g.text} tone={g.tone} /> : null}
+                  {matchedRule ? <Badge text={matchedRule.label || 'Promo Sale'} tone="amber" /> : null}
                   {r.pendingPlanMonths ? <Badge text={`Minta paket ${r.pendingPlanMonths} bln`} tone="violet" /> : null}
                   {r.willLeave ? <Badge text="Akan keluar" tone="soft" /> : null}
                 </Row>

@@ -57,6 +57,10 @@ export default function RoomDetail() {
         <KeyVal k="WhatsApp" v={r.phone || '-'} />
         <KeyVal k="Email" v={r.email || '-'} />
         <KeyVal k="Harga" v={`${formatRp(r.price)}/bln`} />
+        {Number(r.customDiscount || 0) > 0 ? (
+          <KeyVal k="Diskon khusus" v={`${formatRp(Number(r.customDiscount))}${r.customDiscountNote ? ` (${r.customDiscountNote})` : ''}`} />
+        ) : null}
+        {r.sale ? <Badge text={`Promo aktif: ${r.sale.label || 'Sale'}`} tone="amber" /> : null}
         {r.status !== 'Kosong' ? (
           <>
             <KeyVal k="Periode" v={`${fmtDate(r.start, r.precision)} s.d. ${fmtDate(r.end, r.precision)} (${r.months} bln)`} />
@@ -145,6 +149,12 @@ export default function RoomDetail() {
 
       <H2>Ubah data</H2>
       <Btn tone="quiet" icon="create-outline" title="Ubah data kamar" onPress={() => setMode('edit')} />
+      <Btn
+        tone="quiet"
+        icon="pricetag-outline"
+        title="Atur harga & diskon kamar ini"
+        onPress={() => router.push({ pathname: '/room-pricing', params: { tab: 'sale', room: String(r.number) } })}
+      />
       {r.status !== 'Kosong' ? <Btn tone="danger" icon="exit-outline" title="Penghuni keluar (kosongkan kamar)" onPress={() => setMode('checkout')} /> : null}
       <Btn tone="quiet" icon="construct-outline" title="Lapor perbaikan kamar ini" onPress={() => router.push({ pathname: '/repair/[id]', params: { id: 'baru', room: String(r.number) } })} />
     </Screen>

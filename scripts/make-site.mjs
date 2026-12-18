@@ -18,6 +18,29 @@ const IPA_SIZE = Number(env('IPA_SIZE', '0'));
 const APK_SIZE = Number(env('APK_SIZE', '0'));
 const NOW = new Date().toISOString();
 const meta = fs.existsSync(env('IOS_META')) ? JSON.parse(fs.readFileSync(env('IOS_META'), 'utf8')) : {};
+const esc = (s) =>
+  String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+let notesJson = {};
+try {
+  if (fs.existsSync('release-notes.json')) {
+    notesJson = JSON.parse(fs.readFileSync('release-notes.json', 'utf8')) || {};
+  }
+} catch {
+  notesJson = {};
+}
+const notesHeadline = typeof notesJson.headline === 'string' ? notesJson.headline.trim() : '';
+const notesItems = Array.isArray(notesJson.items)
+  ? notesJson.items.map((x) => String(x || '').trim()).filter(Boolean)
+  : [];
+const releaseNotesText =
+  notesHeadline || notesItems.length
+    ? [notesHeadline, ...notesItems.map((item) => `• ${item}`)].filter(Boolean).join('\n')
+    : `Pembaruan versi ${VERSION} (build ${BUILD}).`;
 
 const out = 'site';
 fs.mkdirSync(out, { recursive: true });
@@ -54,7 +77,7 @@ const source = {
           version: VERSION,
           buildVersion: String(BUILD),
           date: NOW,
-          localizedDescription: `Versi ${VERSION} (build ${BUILD}).`,
+          localizedDescription: releaseNotesText,
           downloadURL: IPA_URL,
           size: IPA_SIZE,
           minOSVersion: meta.minOSVersion || '15.1',
@@ -78,6 +101,9 @@ fs.writeFileSync(
       version: VERSION,
       build: Number(BUILD),
       date: NOW,
+      headline: notesHeadline,
+      items: notesItems,
+      notes: releaseNotesText,
       apkUrl: APK_URL,
       ipaUrl: IPA_URL,
       altstoreSourceUrl: `${PAGES}/apps.json`,
@@ -130,6 +156,13 @@ const html = `<!doctype html>
       <p class="sub">Aplikasi khusus admin Griya Kost Putri · versi ${VERSION} (build ${BUILD}) · ${date}</p>
     </div>
   </header>
+
+  <div class="card">
+    <span class="tag">Pembaruan</span>
+    <h2>Yang baru di versi ${esc(VERSION)}</h2>
+    ${notesHeadline ? `<p style="margin:6px 0 8px;font-weight:700">${esc(notesHeadline)}</p>` : ''}
+    ${notesItems.length ? `<ul style="padding-left:20px;margin:6px 0">${notesItems.map((it) => `<li>${esc(it)}</li>`).join('')}</ul>` : `<p class="mut">Pembaruan stabilitas dan keamanan versi ${esc(VERSION)} (build ${esc(BUILD)}).</p>`}
+  </div>
 
   <div class="card">
     <span class="tag">iPhone · AltStore</span>

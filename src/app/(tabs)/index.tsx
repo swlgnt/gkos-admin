@@ -7,7 +7,7 @@ import { Badge, C, Card, H2, Hero, ListItem, P, Row, Screen, Tile, type IconName
 import { backendIsOutdated } from '../../lib/api';
 import { monthLabel, monthSummary, needsBilling, sortedRooms } from '../../lib/derive';
 import { useApp } from '../../lib/store';
-import { openUpdate } from '../../lib/update';
+import { useAppTheme } from '../../lib/theme';
 import { formatRp, todayWibIso } from '../../shared/format';
 
 const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -38,6 +38,7 @@ function Todo({ count, text, icon, tone, onPress }: { count: number; text: strin
 
 export default function Today() {
   const { account, refresh, lastSync, pulse, email, adminName, update } = useApp();
+  const { colors } = useAppTheme();
   const thisMonth = todayWibIso().slice(0, 7);
   const sum = monthSummary(account, thisMonth);
 
@@ -53,16 +54,16 @@ export default function Today() {
   const hello = adminName ? adminName.split(' ')[0] : 'admin';
 
   return (
-    <Screen tabScreen title="Hari ini" onRefresh={() => refresh()}>
+    <Screen tabScreen tabName="index" title="Hari ini" onRefresh={() => refresh()}>
       <Hero>
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
-            <Text style={hs.date}>{todayLabel()}</Text>
+            <Text style={[hs.date, { color: colors.mint }]}>{todayLabel()}</Text>
             <Text style={hs.hello}>Halo, {hello} 👋</Text>
           </View>
-          <GlassSurface glassStyle="clear" tintColor="rgba(167,243,208,0.22)" style={hs.syncGlass} fallbackStyle={hs.syncFallback}>
-            <Ionicons name="cloud-done-outline" size={14} color={C.mint} />
-            <Text style={hs.syncText}>
+          <GlassSurface glassStyle="clear" tintColor="rgba(255,255,255,0.22)" style={hs.syncGlass} fallbackStyle={hs.syncFallback}>
+            <Ionicons name="cloud-done-outline" size={14} color={colors.mint} />
+            <Text style={[hs.syncText, { color: colors.mint }]}>
               {lastSync ? new Date(lastSync).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'memuat'}
             </Text>
           </GlassSurface>
@@ -71,7 +72,7 @@ export default function Today() {
         <View style={hs.stats}>
           <HeroStat n={sum.empty} label="Kosong" dot="#E5E7EB" />
           <HeroStat n={sum.booked} label="Dipesan" dot="#FBBF24" />
-          <HeroStat n={sum.occupied} label="Terisi" dot={C.mint} />
+          <HeroStat n={sum.occupied} label="Terisi" dot={colors.mint} />
         </View>
       </Hero>
 
@@ -80,8 +81,8 @@ export default function Today() {
           icon="cloud-download-outline"
           tone="violet"
           title={`Versi baru ${update.version} (build ${update.build}) tersedia`}
-          subtitle="Ketuk untuk memperbarui aplikasi"
-          onPress={() => openUpdate(update)}
+          subtitle={update.headline || 'Ketuk untuk lihat rincian & perbarui'}
+          onPress={() => router.push('/update')}
         />
       ) : null}
 
@@ -101,7 +102,7 @@ export default function Today() {
 
       <H2
         action={
-          <Text style={hs.link} onPress={() => router.push('/keuangan')}>
+          <Text style={[hs.link, { color: colors.accent2 }]} onPress={() => router.push('/keuangan')}>
             Buka Keuangan
           </Text>
         }
@@ -110,31 +111,31 @@ export default function Today() {
       </H2>
       <Card onPress={() => router.push('/keuangan')}>
         <View style={hs.money}>
-          <View style={[hs.moneyBox, { backgroundColor: C.accentSoft }]}>
+          <View style={[hs.moneyBox, { backgroundColor: colors.accentSoft }]}>
             <Row>
-              <Ionicons name="arrow-down-circle" size={16} color={C.accent2} />
-              <Text style={hs.moneyL}>Pemasukan</Text>
+              <Ionicons name="arrow-down-circle" size={16} color={colors.accent2} />
+              <Text style={[hs.moneyL, { color: colors.ink }]}>Pemasukan</Text>
             </Row>
-            <Text style={[hs.moneyN, { color: C.accent }]}>{formatRp(sum.income)}</Text>
+            <Text style={[hs.moneyN, { color: colors.accent }]}>{formatRp(sum.income)}</Text>
           </View>
-          <View style={[hs.moneyBox, { backgroundColor: C.amberSoft }]}>
+          <View style={[hs.moneyBox, { backgroundColor: colors.amberSoft }]}>
             <Row>
-              <Ionicons name="arrow-up-circle" size={16} color={C.amber} />
-              <Text style={hs.moneyL}>Pengeluaran</Text>
+              <Ionicons name="arrow-up-circle" size={16} color={colors.amber} />
+              <Text style={[hs.moneyL, { color: colors.ink }]}>Pengeluaran</Text>
             </Row>
-            <Text style={[hs.moneyN, { color: C.amber }]}>{formatRp(sum.expense)}</Text>
+            <Text style={[hs.moneyN, { color: colors.amber }]}>{formatRp(sum.expense)}</Text>
           </View>
         </View>
         <View style={hs.netRow}>
-          <Text style={hs.netL}>Selisih</Text>
-          <Text style={[hs.netN, { color: sum.net >= 0 ? C.accent : C.rose }]}>{formatRp(sum.net)}</Text>
+          <Text style={[hs.netL, { color: colors.muted }]}>Selisih</Text>
+          <Text style={[hs.netN, { color: sum.net >= 0 ? colors.accent : colors.rose }]}>{formatRp(sum.net)}</Text>
         </View>
       </Card>
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <P muted>Tunggakan saat ini ({sum.outstandingRooms} kamar)</P>
-          <P bold color={sum.outstanding ? C.rose : C.accent}>
+          <P bold color={sum.outstanding ? colors.rose : colors.accent}>
             {formatRp(sum.outstanding)}
           </P>
         </Row>
@@ -144,8 +145,8 @@ export default function Today() {
             {sum.occupancyPct}% ({sum.occupied + sum.booked}/{rooms.length || 16})
           </P>
         </Row>
-        <View style={hs.track}>
-          <View style={[hs.fill, { width: `${sum.occupancyPct}%` }]} />
+        <View style={[hs.track, { backgroundColor: colors.soft }]}>
+          <View style={[hs.fill, { width: `${sum.occupancyPct}%`, backgroundColor: colors.accent2 }]} />
         </View>
       </Card>
 

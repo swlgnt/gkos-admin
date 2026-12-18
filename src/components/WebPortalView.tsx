@@ -4,6 +4,8 @@ import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 import { API_BASE } from '../lib/api';
+import { useTabAction } from '../lib/tabActions';
+import { useAppTheme } from '../lib/theme';
 import { GlassSurface } from './glass';
 import { C } from './ui';
 
@@ -14,11 +16,21 @@ const HOST = new URL(API_BASE).host;
 
 /** Public website viewer with back / home / reload / open-in-browser and iOS safe area support. */
 export function WebPortalView({ standalone = false }: { standalone?: boolean }) {
+  const { colors } = useAppTheme();
   const ref = useRef<WV>(null);
   const [loading, setLoading] = useState(true);
   const [canBack, setCanBack] = useState(false);
   const [url, setUrl] = useState(HOME);
   const [failed, setFailed] = useState(false);
+
+  useTabAction(standalone ? undefined : 'beranda', {
+    onScrollTop: () => {
+      ref.current?.injectJavaScript('window.scrollTo({ top: 0, behavior: "smooth" }); true;');
+    },
+    onRefresh: () => {
+      ref.current?.reload();
+    },
+  });
 
   const allow = (req: WebViewNavigation) => {
     try {
@@ -35,28 +47,28 @@ export function WebPortalView({ standalone = false }: { standalone?: boolean }) 
   const barContent = (
     <View style={st.barInner}>
       <Pressable disabled={!canBack} onPress={() => ref.current?.goBack()} style={st.iconBtn} hitSlop={8}>
-        <Ionicons name="chevron-back" size={22} color={canBack ? C.accent : '#B8C4BD'} />
+        <Ionicons name="chevron-back" size={22} color={canBack ? colors.accent : '#B8C4BD'} />
       </Pressable>
       <Pressable onPress={() => ref.current?.injectJavaScript(`window.location.href=${JSON.stringify(HOME)};true;`)} style={st.iconBtn} hitSlop={8}>
-        <Ionicons name="home-outline" size={20} color={C.accent} />
+        <Ionicons name="home-outline" size={20} color={colors.accent} />
       </Pressable>
-      <View style={st.urlBox}>
-        <Ionicons name="lock-closed" size={12} color={C.accent2} />
-        <Text style={st.url} numberOfLines={1}>
+      <View style={[st.urlBox, { backgroundColor: colors.soft }]}>
+        <Ionicons name="lock-closed" size={12} color={colors.accent2} />
+        <Text style={[st.url, { color: colors.ink }]} numberOfLines={1}>
           {url.replace(/^https?:\/\//, '')}
         </Text>
       </View>
       <Pressable onPress={() => ref.current?.reload()} style={st.iconBtn} hitSlop={8}>
-        <Ionicons name="refresh" size={20} color={C.accent} />
+        <Ionicons name="refresh" size={20} color={colors.accent} />
       </Pressable>
       <Pressable onPress={() => Linking.openURL(url)} style={st.iconBtn} hitSlop={8}>
-        <Ionicons name="open-outline" size={20} color={C.accent} />
+        <Ionicons name="open-outline" size={20} color={colors.accent} />
       </Pressable>
     </View>
   );
 
   return (
-    <SafeAreaView edges={standalone ? ['bottom'] : ['top']} style={[st.wrap, standalone && Platform.OS === 'ios' && { paddingTop: 98 }]}>
+    <SafeAreaView edges={standalone ? ['bottom'] : ['top']} style={[st.wrap, { backgroundColor: colors.bg }, standalone && Platform.OS === 'ios' && { paddingTop: 98 }]}>
       <GlassSurface
         glassStyle="regular"
         tintColor="rgba(255,255,255,0.72)"

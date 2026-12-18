@@ -15,6 +15,8 @@ export interface LatestRelease {
   ipaUrl: string;
   altstoreSourceUrl: string;
   pageUrl: string;
+  headline?: string;
+  items?: string[];
   notes?: string;
 }
 
@@ -67,10 +69,14 @@ export async function notifyUpdateOnce(latest: LatestRelease): Promise<void> {
   const last = Number((await AsyncStorage.getItem(NOTIFIED_KEY)) || 0);
   if (last >= latest.build) return;
   await AsyncStorage.setItem(NOTIFIED_KEY, String(latest.build));
+  const summary =
+    latest.headline ||
+    (Array.isArray(latest.items) && latest.items[0]) ||
+    'Ketuk untuk melihat rincian pembaruan.';
   await Notifications.scheduleNotificationAsync({
     content: {
-      title: 'Pembaruan G Kost Admin tersedia',
-      body: `Versi ${latest.version} (build ${latest.build}). Ketuk untuk melihat cara memperbarui.`,
+      title: `Pembaruan G Kost Admin ${latest.version}`,
+      body: `Versi ${latest.version} (build ${latest.build}): ${summary}`,
       data: { url: '/update' },
     },
     trigger: null,

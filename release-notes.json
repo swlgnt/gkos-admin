@@ -1,0 +1,12 @@
+{
+  "version": "1.4.0",
+  "headline": "Harga & diskon kamar, urutan tab drag-and-drop, tap 2x/3x tab, tampilan 3D cerah, dan set cepat tema web",
+  "items": [
+    "Kelola harga dan diskon/sale kamar langsung dari app (bulk semua kamar, per tipe AC/Non-AC, maupun satuan per kamar).",
+    "Urutan dan tampilan tab bawah dapat diatur dengan drag-and-drop di Aplikasi -> Pengaturan aplikasi; tab Beranda nonaktif secara default.",
+    "Tap tab bawah 2 kali untuk kembali ke atas halaman, dan tap 3 kali untuk memuat ulang (refresh) halaman tab tersebut.",
+    "Tampilan baru lebih 3D dengan warna segar & cerah yang bisa diganti mandiri (3D Timbul, Liquid Glass, atau Ringkas).",
+    "Set cepat tampilan & tema web global griyakos.vercel.app (Traveloka, Tiket.com, Trip.com, Mamikos, Cove, warna, kartu, sudut, font).",
+    "Setiap rilis kini menampilkan rincian pembaruan di AltStore (iOS), laman unduh, notifikasi, dan layar Pembaruan di dalam app."
+  ]
+}

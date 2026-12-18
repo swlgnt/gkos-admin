@@ -148,9 +148,25 @@ jobs:
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
           TAG="v${VERSION}-build${BUILD_NUMBER}"
+          node -e '
+            const fs = require("fs");
+            const v = process.env.VER;
+            const b = process.env.BLD;
+            const url = `https://${process.env.GITHUB_REPOSITORY_OWNER}.github.io/${process.env.GITHUB_REPOSITORY.split("/")[1]}/`;
+            let n = {};
+            try { if (fs.existsSync("release-notes.json")) n = JSON.parse(fs.readFileSync("release-notes.json", "utf8")) || {}; } catch {}
+            const lines = [`G Kost Admin ${v} (build ${b})`, ""];
+            if (n.headline) { lines.push(`**${n.headline}**`, ""); }
+            if (Array.isArray(n.items) && n.items.length) {
+              for (const item of n.items) lines.push(`- ${item}`);
+              lines.push("");
+            }
+            lines.push(`APK Android dan IPA iOS (AltStore). Halaman unduh: ${url}`);
+            fs.writeFileSync(process.env.RUNNER_TEMP + "/release-notes.md", lines.join("\n"));
+          ' VER="$VERSION" BLD="$BUILD_NUMBER"
           gh release create "$TAG" dist/GKostAdmin.apk dist/GKostAdmin.ipa \
             --title "G Kost Admin ${VERSION} (build ${BUILD_NUMBER})" \
-            --notes "APK Android dan IPA iOS (AltStore). Halaman unduh: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
             --target "$GITHUB_SHA"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"

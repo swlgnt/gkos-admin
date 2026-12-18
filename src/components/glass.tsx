@@ -22,6 +22,7 @@ export function GlassSurface({
   glassStyle = 'regular',
   interactive = false,
   tintColor,
+  enabled = true,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -29,8 +30,9 @@ export function GlassSurface({
   glassStyle?: GlassStyle;
   interactive?: boolean;
   tintColor?: ColorValue;
+  enabled?: boolean;
 }) {
-  if (supportsLiquidGlass()) {
+  if (enabled && supportsLiquidGlass()) {
     return (
       <GlassView style={style} glassEffectStyle={glassStyle} isInteractive={interactive} tintColor={tintColor} colorScheme="light">
         {children}
