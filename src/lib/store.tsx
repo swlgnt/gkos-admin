@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { AccountPayload } from '../shared/types';
-import { ApiError, isSessionError, rpc } from './api';
+import { ApiError, isSessionError, rpc, uploadAdminMedia } from './api';
 import { resetSeen, runPulse, stopBackgroundPulse, type PulsePayload } from './notify';
 import { getDeviceEmail, getDeviceName, getDeviceToken, getPin, wipeDevice } from './secure';
 import { fetchLatest, isNewer, notifyUpdateOnce, type LatestRelease } from './update';
@@ -38,6 +38,8 @@ interface Ctx {
   call: <T = unknown>(fn: string, ...args: unknown[]) => Promise<T>;
   /** Call + refresh + toast, for buttons that change data. */
   act: (label: string, fn: string, ...args: unknown[]) => Promise<boolean>;
+  /** Uploads an image data URL to Google Drive using the current admin device token. */
+  uploadMedia: (dataUrl: string, prefix?: string) => Promise<string>;
   signedIn: (email: string, name?: string) => Promise<void>;
   logout: (revokeOnServer?: boolean) => Promise<void>;
   toast: (text: string, error?: boolean) => void;
@@ -143,6 +145,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [call, refresh, toast]
   );
 
+  const uploadMedia = useCallback(
+    async (dataUrl: string, prefix = 'PROMO-FLASH'): Promise<string> => {
+      const tok = await getDeviceToken();
+      if (!tok) throw new ApiError('Perangkat belum login.');
+      try {
+        const res = await uploadAdminMedia(tok, dataUrl, prefix);
+        return res.url;
+      } catch (err) {
+        await handleSessionLoss(err);
+        throw err;
+      }
+    },
+    [handleSessionLoss]
+  );
+
   const signedIn = useCallback(async (mail: string, name = '') => {
     setEmail(mail);
     setStoredName(name);
@@ -230,7 +247,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppCtx.Provider
-      value={{ phase, setPhase, email, adminName, account, loading, lastSync, pulse, update, checkUpdate, refresh, call, act, signedIn, logout, toast, toasts }}
+      value={{ phase, setPhase, email, adminName, account, loading, lastSync, pulse, update, checkUpdate, refresh, call, act, uploadMedia, signedIn, logout, toast, toasts }}
     >
       {children}
     </AppCtx.Provider>

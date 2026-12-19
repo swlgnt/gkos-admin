@@ -3,6 +3,7 @@ import {
   addDaysIso,
   BRAND_FULL,
   BRAND_SHORT,
+  DEFAULT_MUDIK_TERMS,
   DEFAULT_PORTAL_VERCEL,
   DEFAULT_RULES_PDF,
   DEFAULT_WHATSAPP,
@@ -18,6 +19,7 @@ import {
 import type {
   AdminSettings,
   FinanceRecord,
+  MgmClaim,
   MgmConfig,
   OrderRecord,
   PaymentConfig,
@@ -39,7 +41,35 @@ export function buildBankListWaText(cfg?: Partial<PaymentConfig> | null): string
 export function buildAntiFraudWaNote(cfg?: Partial<PaymentConfig> | null): string {
   const list = getBankAccountsList(cfg);
   const names = list.map((b) => `${b.bankName} a.n. ${b.accountHolder}`).join(' / ');
-  return `⚠️ *Perhatian:* Pembayaran resmi ${BRAND_FULL} (${BRAND_SHORT}) hanya melalui rekening ${names}. Transfer ke luar rekening resmi tersebut dipastikan penipuan dan berada di luar tanggung jawab pengelola.`;
+  const qrisNote = cfg?.qris?.enabled && cfg?.qris?.staticPayload ? ` atau QRIS resmi ${cfg.qris.merchantName || BRAND_SHORT}` : '';
+  return `⚠️ *Perhatian:* Pembayaran resmi ${BRAND_FULL} (${BRAND_SHORT}) hanya melalui rekening ${names}${qrisNote}. Transfer ke luar tujuan resmi tersebut dipastikan penipuan dan berada di luar tanggung jawab pengelola.`;
+}
+
+export const WA_BOT_HINT_LINE = '_(Bot WA ini hanya membalas pesan sesuai perintah. Ketik */bantuan* lalu kirim.)_';
+
+/**
+ * Ensures every outgoing WA Bot message ends with the standard admin response link
+ * and bot command hint at the very bottom, strictly without duplicating either line.
+ */
+export function appendWaBotFooter(message: string, adminWhatsapp?: string): string {
+  const body = String(message || '').trimEnd();
+  if (!body) return body;
+  const adminPhoneNorm = normalizeWaPhone(adminWhatsapp || DEFAULT_WHATSAPP) || '6281249741958';
+  const adminLink = `https://wa.me/${adminPhoneNorm}`;
+  const lower = body.toLowerCase();
+
+  const hasAdminLink = lower.includes(`wa.me/${adminPhoneNorm}`);
+  const hasBotHint = lower.includes('bot wa ini hanya membalas pesan sesuai perintah');
+
+  const lines: string[] = [];
+  if (!hasAdminLink) {
+    lines.push(`Respon pesan ke Admin: ${adminLink}`);
+  }
+  if (!hasBotHint) {
+    lines.push(WA_BOT_HINT_LINE);
+  }
+  if (!lines.length) return body;
+  return `${body}\n\n${lines.join('\n')}`;
 }
 
 export function buildAdminTenantWaMessage(
@@ -49,7 +79,8 @@ export function buildAdminTenantWaMessage(
   settings?: AdminSettings | null,
   customNote = '',
   renewalMonthsOverride?: number,
-  includeDocLink = true
+  includeDocLink = true,
+  includeQris = false
 ): string {
   const lead = Number(settings?.renewalLeadDays || 10);
   const grace = Number(settings?.paymentGraceDays || 7);
@@ -65,16 +96,20 @@ export function buildAdminTenantWaMessage(
 
   const sapa = tenantName ? `Halo Kak ${tenantName}` : 'Halo Kak';
   const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
-  const adminWa = `https://wa.me/${normalizeWaPhone(settings?.whatsapp || DEFAULT_WHATSAPP)}`;
   const banks = buildBankListWaText(settings);
   const fraud = buildAntiFraudWaNote(settings);
   const noteBlock = customNote.trim() ? `\n\nCatatan pengelola: ${customNote.trim()}` : '';
   const pdfBlock = includeDocLink
     ? '\n\n📄 *Buka / Simpan PDF Dokumen Resmi (aktif 24 jam):*\n[Tautan cetak PDF resmi 24 jam disisipkan otomatis oleh Bot]'
     : '';
+  const qrisBlock =
+    includeQris && effMode !== 'receipt' && settings?.qris?.enabled && settings?.qris?.staticPayload
+      ? `\n\n📲 *QRIS DANA (${settings.qris.merchantName || BRAND_SHORT}):* Gambar QRIS dengan nominal otomatis dilampirkan bersama pesan ini.`
+      : '';
 
+  let body = '';
   if (effMode === 'receipt' || (effMode === 'renewal' && r.willLeave)) {
-    return (
+    body =
       `${sapa} 😊\n\n` +
       `Pembayaran sewa kamar Kakak di *${BRAND_FULL} (${BRAND_SHORT})* sudah kami terima dan berstatus *LUNAS*:\n` +
       `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
@@ -85,14 +120,11 @@ export function buildAdminTenantWaMessage(
       `• Total dibayar: *${formatRp(ds.billing.paid)}* (LUNAS)` +
       noteBlock +
       pdfBlock +
-      `\n\nKuitansi resmi juga dapat diakses kapan saja di menu *Kamar saya* (${portal}). Semoga betah dan nyaman tinggal di ${BRAND_SHORT} ya Kak.\n\nTerimakasih 🙏 😊`
-    );
-  }
-
-  if (effMode === 'renewal') {
+      `\n\nKuitansi resmi juga dapat diakses kapan saja di menu *Kamar saya* (${portal}). Semoga betah dan nyaman tinggal di ${BRAND_SHORT} ya Kak.\n\nTerimakasih 🙏 😊`;
+  } else if (effMode === 'renewal') {
     const renM = renewalMonthsOverride || ds.renewalMonths;
     const rb = ds.renewalBilling;
-    return (
+    body =
       `${sapa} 😊\n\n` +
       `Mengingatkan jadwal *perpanjangan sewa periode berikutnya* di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
       `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
@@ -100,24 +132,26 @@ export function buildAdminTenantWaMessage(
       `• Total tagihan: *${formatRp(rb.netTotal)}*\n` +
       (ds.maxPayDate ? `• Batas bayar maks (+${grace} hr): *${fmtDate(ds.maxPayDate, 'Pasti')}*` : '') +
       pdfBlock +
+      qrisBlock +
       `\n\nRekening resmi transfer:\n${banks}${noteBlock}\n\n${fraud}\n\n` +
-      `Setelah transfer, mohon kirim bukti transfer ke *WA Admin* (${adminWa}) atau unggah lewat menu *Kamar saya* di ${portal} ya Kak. Jika ada perubahan paket sewa atau rencana keluar, silakan kabari kami terlebih dahulu.\n\nTerimakasih 🙏 😊`
-    );
+      `Setelah transfer, mohon kirim bukti bayar ke WA Admin di bawah atau unggah lewat menu *Kamar saya* di ${portal} ya Kak. Jika ada perubahan paket sewa atau rencana keluar, silakan kabari kami terlebih dahulu.\n\nTerimakasih 🙏 😊`;
+  } else {
+    body =
+      `${sapa} 😊\n\n` +
+      `Mengingatkan rincian *Tagihan / Pelunasan Sewa* Anda di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
+      `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
+      `• Periode: ${fmtDate(r.start, r.precision)} s/d ${fmtDate(r.end, r.precision)} (${r.months} bulan)\n` +
+      `• Total sewa: ${formatRp(ds.billing.netTotal)}\n` +
+      `• Sudah dibayar: ${formatRp(ds.billing.paid)}\n` +
+      `• *Sisa tagihan: ${formatRp(ds.billing.remaining)}*\n` +
+      (ds.maxPayDate ? `• Batas bayar maks (+${grace} hr): *${fmtDate(ds.maxPayDate, 'Pasti')}*` : '') +
+      pdfBlock +
+      qrisBlock +
+      `\n\nRekening resmi transfer:\n${banks}${noteBlock}\n\n${fraud}\n\n` +
+      `Setelah transfer, mohon kirim bukti bayar ke WA Admin di bawah atau unggah lewat menu *Kamar saya* di ${portal} ya Kak.\n\nTerimakasih 🙏 😊`;
   }
 
-  return (
-    `${sapa} 😊\n\n` +
-    `Mengingatkan rincian *Tagihan / Pelunasan Sewa* Anda di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
-    `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
-    `• Periode: ${fmtDate(r.start, r.precision)} s/d ${fmtDate(r.end, r.precision)} (${r.months} bulan)\n` +
-    `• Total sewa: ${formatRp(ds.billing.netTotal)}\n` +
-    `• Sudah dibayar: ${formatRp(ds.billing.paid)}\n` +
-    `• *Sisa tagihan: ${formatRp(ds.billing.remaining)}*\n` +
-    (ds.maxPayDate ? `• Batas bayar maks (+${grace} hr): *${fmtDate(ds.maxPayDate, 'Pasti')}*` : '') +
-    pdfBlock +
-    `\n\nRekening resmi transfer:\n${banks}${noteBlock}\n\n${fraud}\n\n` +
-    `Setelah transfer, mohon kirim bukti transfer ke *WA Admin* (${adminWa}) atau unggah lewat menu *Kamar saya* di ${portal} ya Kak.\n\nTerimakasih 🙏 😊`
-  );
+  return appendWaBotFooter(body, settings?.whatsapp);
 }
 
 const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -172,26 +206,62 @@ export function buildPaymentPlanReminderMessage(
   );
 }
 
-export function buildOrderWaReminderMessage(o: OrderRecord, settings?: AdminSettings | null): string {
-  const sapa = o.name ? `Halo Kak ${o.name}` : 'Halo Kak';
+export function buildMgmRewardWaMessage(claim: MgmClaim, settings?: AdminSettings | null): string {
   const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
-  const adminWa = `https://wa.me/${normalizeWaPhone(settings?.whatsapp || DEFAULT_WHATSAPP)}`;
-  const banks = buildBankListWaText(settings);
-  if (o.status === 'WAITING_VERIFICATION') {
-    return (
-      `${sapa} 😊\n\n` +
-      `Bukti transfer pesanan *Kamar ${padRoom(o.room)}* (${o.invoiceId}) sebesar *${formatRp(o.payAmount)}* sudah kami terima dan sedang kami cek mutasi rekeningnya.\n\n` +
-      `Status terbaru dapat dipantau di ${portal}.\n\nTerimakasih 🙏 😊`
+  const name = claim.referrerName ? `Kak ${claim.referrerName}` : 'Kak';
+  const rewardTxt = formatRp(claim.rewardAmount || 0);
+  if (claim.rewardChoice === 'electricity_token' && claim.tokenCode) {
+    return appendWaBotFooter(
+      `Halo ${name} 😊\n\n` +
+        `🎁 *BONUS MEMBER GET MEMBER · TOKEN LISTRIK PLN*\n` +
+        `Terima kasih sudah merekomendasikan teman untuk tinggal di *${BRAND_FULL} (${BRAND_SHORT})* (Kamar ${padRoom(claim.newRoom)}).\n\n` +
+        `Berikut token listrik PLN senilai *${rewardTxt}* untuk Kamar *${padRoom(claim.referrerRoom)}*:\n` +
+        (claim.meterNumber ? `• No. Meter / ID Pel: *${claim.meterNumber}*\n` : '') +
+        `• Kode Token Listrik: *${claim.tokenCode}*\n\n` +
+        `Kode token ini juga tersimpan di menu *Kamar saya* (${portal}). Semoga bermanfaat ya Kak.\n\nTerimakasih 🙏 😊`,
+      settings?.whatsapp
     );
   }
-  return (
+  return appendWaBotFooter(
+    `Halo ${name} 😊\n\n` +
+      `🎁 *BONUS MEMBER GET MEMBER · POTONGAN SEWA BULAN DEPAN*\n` +
+      `Terima kasih sudah merekomendasikan teman untuk tinggal di *${BRAND_FULL} (${BRAND_SHORT})* (Kamar ${padRoom(claim.newRoom)}).\n\n` +
+      `Potongan sewa sebesar *${rewardTxt}* untuk Kamar *${padRoom(claim.referrerRoom)}* sudah aktif dan akan *otomatis mengurangi tagihan perpanjangan bulan depan*.\n\n` +
+      `Status bonus dapat dipantau di menu *Kamar saya* (${portal}).\n\nTerimakasih 🙏 😊`,
+    settings?.whatsapp
+  );
+}
+
+export function buildOrderWaReminderMessage(
+  o: OrderRecord,
+  settings?: AdminSettings | null,
+  includeQris = false
+): string {
+  const sapa = o.name ? `Halo Kak ${o.name}` : 'Halo Kak';
+  const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
+  const banks = buildBankListWaText(settings);
+  if (o.status === 'WAITING_VERIFICATION') {
+    return appendWaBotFooter(
+      `${sapa} 😊\n\n` +
+        `Bukti transfer pesanan *Kamar ${padRoom(o.room)}* (${o.invoiceId}) sebesar *${formatRp(o.payAmount)}* sudah kami terima dan sedang kami cek mutasi rekeningnya.\n\n` +
+        `Status terbaru dapat dipantau di ${portal}.\n\nTerimakasih 🙏 😊`,
+      settings?.whatsapp
+    );
+  }
+  const qrisBlock =
+    includeQris && settings?.qris?.enabled && settings?.qris?.staticPayload
+      ? `\n\n📲 *QRIS DANA (${settings.qris.merchantName || BRAND_SHORT}):* Gambar QRIS dengan nominal otomatis dilampirkan bersama pesan ini.`
+      : '';
+  return appendWaBotFooter(
     `${sapa} 😊\n\n` +
-    `Mengingatkan pesanan *Kamar ${padRoom(o.room)}* di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
-    `• Kode Invoice: *${o.invoiceId}*\n` +
-    `• Skema: ${o.payType} (${o.months} bulan)\n` +
-    `• Nominal transfer: *${formatRp(o.payAmount)}*\n\n` +
-    `Rekening resmi:\n${banks}\n\n` +
-    `Mohon unggah bukti transfer di ${portal} atau kirim ke *WA Admin* (${adminWa}) sebelum batas waktu hold berakhir ya Kak.\n\nTerimakasih 🙏 😊`
+      `Mengingatkan pesanan *Kamar ${padRoom(o.room)}* di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
+      `• Kode Invoice: *${o.invoiceId}*\n` +
+      `• Skema: ${o.payType} (${o.months} bulan)\n` +
+      `• Nominal transfer: *${formatRp(o.payAmount)}*` +
+      qrisBlock +
+      `\n\nRekening resmi:\n${banks}\n\n` +
+      `Mohon unggah bukti bayar di ${portal} atau kirim ke WA Admin di bawah sebelum batas waktu hold berakhir ya Kak.\n\nTerimakasih 🙏 😊`,
+    settings?.whatsapp
   );
 }
 
@@ -337,7 +407,7 @@ export const GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
         `Punya teman atau kerabat putri yang sedang cari kost nyaman & dekat kampus di Tulungagung?\n\n` +
         `• Ajak teman Kakak mendaftar kamar di *${BRAND_FULL} (${BRAND_SHORT})* lewat ${getPortalLinksText(settings?.portalVercelUrl)}.\n` +
         `• Saat mengisi form pemesanan, minta teman memasukkan *nomor WA aktif Kakak* di kolom *Member Get Member*.\n` +
-        `• Setelah pendaftaran & pembayaran teman terverifikasi pengelola, Kakak langsung berhak mendapatkan *potongan sewa ${rewardTxt}*!\n\n` +
+        `• Setelah pendaftaran & pembayaran teman terverifikasi pengelola, Kakak bisa memilih reward senilai *${rewardTxt}*: *potongan sewa bulan depan* atau *token listrik PLN* langsung di menu *Kamar saya*!\n\n` +
         `Yuk ajak teman biar makin seru & hemat bareng di ${BRAND_SHORT}! 😊` +
         CLOSING
       );
@@ -347,15 +417,68 @@ export const GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
     id: 'libur',
     label: 'Info Libur / Pulang Kampung',
     zone: 'tenant',
-    build: () =>
-      `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
-      `*INFO LIBUR / PULANG KAMPUNG*\n` +
-      `Selamat menikmati waktu libur / hari raya untuk Kakak yang pulang kampung atau bepergian. Sebelum meninggalkan kamar, mohon cek kembali:\n` +
-      `• Matikan *AC, lampu, kipas*, dan cabut colokan listrik yang tidak terpakai.\n` +
-      `• Pastikan keran air tertutup rapat dan jendela/pintu kamar terkunci.\n` +
-      `• Bila berkenan, silakan kabari pengelola tanggal keberangkatan & perkiraan kembali.\n\n` +
-      `Semoga perjalanan lancar dan selalu sehat ya Kak.` +
-      CLOSING,
+    build: ({ settings }) =>
+      appendWaBotFooter(
+        `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
+          `*${(settings?.mudikTerms?.title || DEFAULT_MUDIK_TERMS.title).toUpperCase()}*\n\n` +
+          `${settings?.mudikTerms?.content || DEFAULT_MUDIK_TERMS.content}\n\n` +
+          `Semoga perjalanan lancar dan selalu sehat ya Kak.` +
+          CLOSING,
+        settings?.whatsapp
+      ),
+  },
+  {
+    id: 'mudik_ketentuan',
+    label: 'Syarat & Ketentuan Mudik + Keamanan Motor',
+    zone: 'tenant',
+    build: ({ settings }) =>
+      appendWaBotFooter(
+        `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
+          `📋 *${(settings?.mudikTerms?.title || DEFAULT_MUDIK_TERMS.title).toUpperCase()}*\n` +
+          `Bagi Kakak yang berencana mudik atau libur panjang, mohon perhatikan ketentuan berikut:\n\n` +
+          `${settings?.mudikTerms?.content || DEFAULT_MUDIK_TERMS.content}\n\n` +
+          `Jika terpaksa menitipkan motor di kos, segera kabari pengelola agar kami siapkan pinjaman kunci rem cakram ya Kak.` +
+          CLOSING,
+        settings?.whatsapp
+      ),
+  },
+  {
+    id: 'info_qris',
+    label: 'Info Pembayaran QRIS DANA (Nominal Otomatis)',
+    zone: 'tenant',
+    build: ({ settings }) => {
+      const mName = settings?.qris?.merchantName || `${BRAND_FULL} (${BRAND_SHORT})`;
+      const statusTxt = settings?.qris?.enabled
+        ? `QRIS resmi atas nama *${mName}* sudah aktif di portal & invoice PDF dengan *nominal otomatis* sesuai tagihan kamar Kakak.`
+        : `Metode pembayaran QRIS resmi atas nama *${mName}* sedang kami siapkan dan akan segera aktif di portal pembayaran.`;
+      return appendWaBotFooter(
+        `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
+          `📲 *INFO PEMBAYARAN VIA QRIS*\n` +
+          `${statusTxt}\n\n` +
+          `• Bisa discan dari DANA, BCA, BRI, Mandiri, GoPay, OVO, dan ShopeePay.\n` +
+          `• Setelah membayar, tetap unggah bukti bayar di ${getPortalLinksText(settings?.portalVercelUrl)} agar status cepat diperbarui.` +
+          CLOSING,
+        settings?.whatsapp
+      );
+    },
+  },
+  {
+    id: 'flash_promo',
+    label: 'Pengumuman Promo Flash Sale',
+    zone: 'tenant',
+    build: ({ settings }) => {
+      const fp = settings?.flashPromo;
+      const title = fp?.title || 'Promo Spesial Sewa Kamar';
+      const body = fp?.body || 'Cek potongan harga sewa terbaru langsung di beranda website kami.';
+      return appendWaBotFooter(
+        `Halo semuanya 👋\n\n` +
+          `🔥 *${title.toUpperCase()}*\n\n` +
+          `${body}\n\n` +
+          `Info kamar kosong & pemesanan: ${getPortalLinksText(settings?.portalVercelUrl)}` +
+          CLOSING,
+        settings?.whatsapp
+      );
+    },
   },
 
   // ===== 6 GRUP ADMIN TEMPLATES WITH LIVE DATA (100% Parity with JavaScript.html) =====

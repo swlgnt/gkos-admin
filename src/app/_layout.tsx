@@ -83,10 +83,11 @@ function AppShell() {
         <Stack.Screen name="repairs" options={{ title: 'Laporan perbaikan' }} />
         <Stack.Screen name="repair/[id]" options={{ title: 'Perbaikan' }} />
         <Stack.Screen name="calendar" options={{ title: 'Kalender hunian' }} />
-        <Stack.Screen name="announce" options={{ title: 'Pengumuman grup' }} />
+        <Stack.Screen name="announce" options={{ title: 'Pesan & pengumuman WA' }} />
         <Stack.Screen name="feedback" options={{ title: 'Kritik & saran' }} />
+        <Stack.Screen name="mgm" options={{ title: 'Member Get Member' }} />
         <Stack.Screen name="settings" options={{ title: 'Pengaturan aplikasi' }} />
-        <Stack.Screen name="templates" options={{ title: 'Template WA' }} />
+        <Stack.Screen name="templates" options={{ title: 'Pesan & pengumuman WA' }} />
         <Stack.Screen name="update" options={{ title: 'Pembaruan aplikasi' }} />
       </Stack>
       <Gate />

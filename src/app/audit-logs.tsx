@@ -8,15 +8,22 @@ import type { AuditLogRecord } from '../shared/types';
 
 type ChannelFilter = 'all' | 'app' | 'web' | 'bot';
 
-function classifyChannel(a: AuditLogRecord): { kind: 'app' | 'web' | 'bot'; icon: 'phone-portrait-outline' | 'desktop-outline' | 'chatbubble-ellipses-outline'; tone: 'green' | 'sky' | 'amber' } {
-  const hay = `${a.channel || ''} ${a.source || ''}`.toLowerCase();
-  if (hay.includes('bot') || hay.includes('fonnte') || hay.includes('telegram')) {
-    return { kind: 'bot', icon: 'chatbubble-ellipses-outline', tone: 'amber' };
-  }
-  if (hay.includes('hp') || hay.includes('app admin') || hay.includes('apk')) {
-    return { kind: 'app', icon: 'phone-portrait-outline', tone: 'green' };
-  }
-  return { kind: 'web', icon: 'desktop-outline', tone: 'sky' };
+export function classifyAuditChannel(
+  a: Pick<AuditLogRecord, 'channel' | 'source'>
+): { kind: 'app' | 'web' | 'bot'; icon: 'phone-portrait-outline' | 'desktop-outline' | 'chatbubble-ellipses-outline'; tone: 'green' | 'sky' | 'amber' } {
+  const ch = String(a.channel || '').toLowerCase();
+  const src = String(a.source || '').toLowerCase();
+  const match = (s: string): 'app' | 'web' | 'bot' | null => {
+    if (!s) return null;
+    if (s.includes('bot') || s.includes('fonnte') || s.includes('telegram')) return 'bot';
+    if (s.includes('hp') || s.includes('app admin') || s.includes('apk')) return 'app';
+    if (s.includes('web')) return 'web';
+    return null;
+  };
+  const kind = match(ch) || match(src) || 'web';
+  if (kind === 'bot') return { kind, icon: 'chatbubble-ellipses-outline', tone: 'amber' };
+  if (kind === 'app') return { kind, icon: 'phone-portrait-outline', tone: 'green' };
+  return { kind, icon: 'desktop-outline', tone: 'sky' };
 }
 
 export default function AuditLogsScreen() {
@@ -30,7 +37,7 @@ export default function AuditLogsScreen() {
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return logs.filter((a) => {
-      if (filter !== 'all' && classifyChannel(a).kind !== filter) return false;
+      if (filter !== 'all' && classifyAuditChannel(a).kind !== filter) return false;
       if (!needle) return true;
       return [a.action, a.source, a.refId, a.admin, a.channel, a.ip, a.device, a.before, a.after, a.reason]
         .filter(Boolean)
@@ -72,7 +79,7 @@ export default function AuditLogsScreen() {
         <Empty icon="receipt-outline" text="Belum ada log aktivitas untuk filter ini." />
       ) : (
         filtered.map((a, idx) => {
-          const meta = classifyChannel(a);
+          const meta = classifyAuditChannel(a);
           return (
             <Card key={`${a.refId}-${a.time}-${idx}`} style={{ gap: 6 }}>
               <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>

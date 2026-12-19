@@ -3,7 +3,7 @@
     "name": "G Kost Admin",
     "slug": "gkos-admin",
     "scheme": "gkosadmin",
-    "version": "1.4.4",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,6 +13,7 @@
       "buildNumber": "1",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Face ID dipakai untuk membuka aplikasi G Kost Admin.",
+        "NSPhotoLibraryUsageDescription": "Akses galeri dipakai untuk memilih dan mengunggah poster Flash Promo.",
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
           "altstore",
@@ -44,6 +45,12 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "Face ID dipakai untuk membuka aplikasi G Kost Admin."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Akses galeri dipakai untuk memilih dan mengunggah poster Flash Promo."
         }
       ],
       [

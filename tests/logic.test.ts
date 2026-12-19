@@ -337,3 +337,48 @@ test('formatAdminDeviceLabel and buildRpcHeaders include platform and device inf
   assert.equal(headers[ADMIN_APP_PLATFORM_HEADER], 'ios');
   assert.equal(headers[ADMIN_APP_DEVICE_HEADER], 'iPhone 15 Pro · iOS 26.2 · App v1.4.3');
 });
+
+test('v1.5.0 sync: shared WA templates, billing MGM deduction, unified WA screen, and audit channel priority', () => {
+  const root = path.resolve(__dirname, '..');
+  const waSrc = fs.readFileSync(path.join(root, 'src/shared/waTemplates.ts'), 'utf8');
+  assert.ok(waSrc.includes('export function appendWaBotFooter'));
+  assert.ok(waSrc.includes('export function buildMgmRewardWaMessage'));
+  assert.ok(waSrc.includes("id: 'mudik_ketentuan'"));
+  assert.ok(waSrc.includes("id: 'info_qris'"));
+  assert.ok(waSrc.includes("id: 'flash_promo'"));
+
+  const billingSrc = fs.readFileSync(path.join(root, 'src/shared/billing.ts'), 'utf8');
+  assert.ok(billingSrc.includes('r.nextRenewalDiscount'));
+
+  const tplSrc = fs.readFileSync(path.join(root, 'src/app/templates.tsx'), 'utf8');
+  assert.ok(tplSrc.includes("label: 'Grup Penghuni'"));
+  assert.ok(tplSrc.includes("label: 'Grup Admin'"));
+  assert.ok(tplSrc.includes("label: 'Personal'"));
+  assert.ok(tplSrc.includes('title="Salin"'));
+  assert.ok(tplSrc.includes('title="Kirim Bot"'));
+  assert.ok(tplSrc.includes('title="Kirim WA"'));
+
+  const auditSrc = fs.readFileSync(path.join(root, 'src/app/audit-logs.tsx'), 'utf8');
+  assert.ok(auditSrc.includes('const kind = match(ch) || match(src) ||'));
+
+  // Zero em dashes in new/modified v1.5.0 files
+  for (const rel of [
+    'src/app/mgm.tsx',
+    'src/app/templates.tsx',
+    'src/app/announce.tsx',
+    'src/app/room-pricing.tsx',
+    'src/app/settings.tsx',
+    'src/app/audit-logs.tsx',
+    'src/app/room/[number].tsx',
+    'src/app/order/[id].tsx',
+    'src/app/(tabs)/index.tsx',
+    'src/app/(tabs)/more.tsx',
+    'src/lib/api.ts',
+    'src/lib/store.tsx',
+    'src/lib/templates.ts',
+    'release-notes.json',
+  ]) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(!content.includes('\u2014'), `Found forbidden em dash in ${rel}`);
+  }
+});

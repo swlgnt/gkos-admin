@@ -1,9 +1,12 @@
 {
-  "version": "1.4.4",
-  "headline": "Perbaikan verifikasi Cloudflare, tata letak PIN biometrik, dan icon logo dinamis",
+  "version": "1.5.0",
+  "headline": "Pesan & Pengumuman WA terpadu, Member Get Member (2 opsi hadiah), Flash Promo Popup & QRIS DANA",
   "items": [
-    "Memperbaiki widget verifikasi Cloudflare Turnstile di Beranda Web (dalam aplikasi admin) agar tidak berputar terus dengan mengaktifkan DOM storage, cookie pihak ketiga, user-agent Safari di iOS, dan mengizinkan seluruh subdomain Cloudflare.",
-    "Memindahkan tombol Face ID (iOS) / Sidik jari (Android) ke sebelah kiri angka 0 di bawah angka 7 pada keypad PIN, lengkap dengan simbol biometrik yang sesuai.",
-    "Meratakan tengah judul 'Aplikasi terkunci' dan email admin pada layar kunci serta membuat ikon logo di dalam aplikasi berubah dinamis mengikuti warna tema (termasuk warna bebas dari Color Picker)."
+    "Menggabungkan Template WA dan Pengumuman Grup WA menjadi satu layar terpadu (Pesan & Pengumuman WA) dengan pilihan tujuan Grup Penghuni, Grup Admin, dan Personal serta 3 tombol langsung: Salin, Kirim Bot, dan Kirim WA.",
+    "Menyinkronkan seluruh logika tagihan dan template WA terbaru dari web (termasuk Ketentuan Mudik/Liburan, Info QRIS DANA, Flash Promo, dan footer bot anti-duplikasi).",
+    "Menambahkan menu Member Get Member (MGM) beserta pengingat di tab Hari Ini: atur lokasi tampil banner, setujui potongan sewa bulan depan, atau kirim kode token listrik PLN lengkap tombol notifikasi WA.",
+    "Menambahkan tab Flash Popup pada menu Harga & Diskon Kamar lengkap dengan pemilihan & unggah poster gambar langsung dari galeri HP, jadwal WIB, frekuensi tampil, dan pratinjau.",
+    "Menambahkan sakelar cepat QRIS DANA Dinamis dan opsi Sertakan PDF / Lampirkan QRIS saat mengirim pengingat WA Bot dari Detail Kamar, Detail Pesanan, maupun Pesan & Pengumuman WA.",
+    "Memperbaiki klasifikasi saluran pada Log Aktivitas agar memprioritaskan kolom channel."
   ]
 }

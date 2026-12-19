@@ -90,6 +90,8 @@ export interface RoomRecord extends PublicRoom {
   approvedRenewalMonths?: number;
   customDiscount?: number;
   customDiscountNote?: string;
+  nextRenewalDiscount?: number;
+  nextRenewalDiscountNote?: string;
 }
 
 export interface BankAccount {
@@ -97,6 +99,49 @@ export interface BankAccount {
   bankCode?: string;
   accountNumber: string;
   accountHolder: string;
+}
+
+export interface FlashPromoConfig {
+  enabled: boolean;
+  mode: 'image' | 'text' | 'both';
+  imageUrl: string;
+  badge: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaHref: string;
+  bgColor: string;
+  textColor: string;
+  startAt: string;
+  endAt: string;
+  frequency: 'session' | 'daily' | 'always';
+  autoCloseSec: number;
+}
+
+export interface QrisConfig {
+  enabled: boolean;
+  staticPayload: string;
+  merchantName: string;
+  note: string;
+  includeInPdf: boolean;
+  includeInWa: boolean;
+}
+
+export interface MudikTermsConfig {
+  enabled: boolean;
+  title: string;
+  content: string;
+}
+
+export interface WaCustomCommand {
+  id: string;
+  command: string;
+  description: string;
+  zone: 'all' | 'tenant' | 'admin';
+  reply: string;
+  showInHelp: boolean;
+  enabled: boolean;
+  builtIn?: boolean;
 }
 
 export interface PaymentConfig {
@@ -113,6 +158,7 @@ export interface PaymentConfig {
   tenantSelfPayEnabled: boolean;
   dokuEnabled: boolean;
   dokuEnv: 'sandbox' | 'production' | string;
+  qris?: QrisConfig;
 }
 
 export interface PromoConfig {
@@ -140,13 +186,18 @@ export interface AppearanceConfig {
   uiFontStyle: 'editorial' | 'modern' | 'classic';
 }
 
+export type MgmDisplayPlacement = 'both' | 'home' | 'tenant';
+
 export interface MgmConfig {
   enabled: boolean;
   rewardType: 'fixed' | 'percent';
   rewardValue: number;
   headline: string;
   description: string;
+  displayPlacement?: MgmDisplayPlacement;
 }
+
+export type MgmRewardChoice = 'rent_discount' | 'electricity_token';
 
 export interface MgmClaim {
   id: string;
@@ -161,6 +212,14 @@ export interface MgmClaim {
   status: 'PENDING' | 'APPLIED' | 'CANCELLED';
   appliedAt?: string;
   appliedBy?: string;
+  rewardChoice?: MgmRewardChoice | '';
+  chosenAt?: string;
+  meterNumber?: string;
+  tokenCode?: string;
+  tokenSentAt?: string;
+  consumedInRenewal?: boolean;
+  consumedTrxId?: string;
+  adminNote?: string;
 }
 
 export interface OrderRecord {
@@ -355,6 +414,10 @@ export interface AdminSettings
   mgmRewardValue?: number;
   mgmHeadline?: string;
   mgmDescription?: string;
+  mgmDisplayPlacement?: MgmDisplayPlacement;
+  flashPromo?: FlashPromoConfig;
+  mudikTerms?: MudikTermsConfig;
+  waCustomCommands?: WaCustomCommand[];
   updatedAt?: string;
   updatedBy?: string;
 }
@@ -365,6 +428,8 @@ export interface PublicDataPayload {
   appearance: Partial<AppearanceConfig>;
   paymentConfig: Partial<PaymentConfig>;
   mgmConfig?: Partial<MgmConfig>;
+  flashPromo?: FlashPromoConfig;
+  mudikTerms?: MudikTermsConfig;
   whatsapp: string;
   waOtpEnabled: boolean;
   portalVercelUrl?: string;
@@ -385,6 +450,7 @@ export interface AccountPayload {
   waSchedules?: WaScheduleRecord[];
   feedbacks?: FeedbackRecord[];
   mgmClaims?: MgmClaim[];
+  myMgmClaims?: MgmClaim[];
   repairs?: RepairRecord[];
   settings?: AdminSettings;
   invoiceSettings?: AdminSettings;

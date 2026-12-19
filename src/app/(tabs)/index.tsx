@@ -50,7 +50,8 @@ export default function Today() {
   const planReq = rooms.filter((r) => Number(r.pendingPlanMonths || 0) > 0).length;
   const fbNew = (account?.feedbacks || []).filter((f) => f.status === 'Baru').length;
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
-  const allClear = !waitingProof && !waitingTransfer && !billRooms && !planReq && !fbNew && !repairsOpen;
+  const pendingMgm = (account?.mgmClaims || []).filter((c) => c.status === 'PENDING').length;
+  const allClear = !waitingProof && !waitingTransfer && !billRooms && !planReq && !fbNew && !repairsOpen && !pendingMgm;
   const hello = adminName ? adminName.split(' ')[0] : 'admin';
 
   return (
@@ -97,6 +98,7 @@ export default function Today() {
       <Todo count={waitingTransfer} icon="time-outline" tone="sky" text="Pesanan menunggu transfer" onPress={() => router.push('/orders?f=transfer')} />
       <Todo count={billRooms} icon="notifications-outline" tone="rose" text="Kamar perlu ditagih / diingatkan" onPress={() => router.push('/rooms?f=tagih')} />
       <Todo count={planReq} icon="swap-horizontal-outline" tone="violet" text="Permintaan ubah paket" onPress={() => router.push('/rooms?f=paket')} />
+      <Todo count={pendingMgm} icon="gift-outline" tone="green" text="Klaim Member Get Member menunggu" onPress={() => router.push('/mgm')} />
       <Todo count={fbNew} icon="chatbubble-ellipses-outline" tone="amber" text="Kritik & saran baru" onPress={() => router.push('/feedback')} />
       <Todo count={repairsOpen} icon="construct-outline" tone="sky" text="Perbaikan belum selesai" onPress={() => router.push('/repairs')} />
 
@@ -155,7 +157,7 @@ export default function Today() {
         <Tile icon="add-circle-outline" title="Catat keuangan" onPress={() => router.push('/finance-new')} />
         <Tile icon="construct-outline" tone="sky" title="Lapor perbaikan" onPress={() => router.push('/repair/baru')} />
         <Tile icon="calendar-outline" tone="violet" title="Kalender hunian" onPress={() => router.push('/calendar')} />
-        <Tile icon="logo-whatsapp" tone="amber" title="Template WA" onPress={() => router.push('/templates')} />
+        <Tile icon="logo-whatsapp" tone="amber" title="Pesan & WA" onPress={() => router.push('/templates')} />
       </View>
     </Screen>
   );

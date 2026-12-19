@@ -11,10 +11,11 @@ import { useApp } from '../lib/store';
 import { useAppTheme } from '../lib/theme';
 import { APP_PALETTE_LIST, APP_SURFACE_STYLES, type AppSurfaceStyle } from '../lib/themePresets';
 import { currentVersionLabel } from '../lib/update';
+import { DEFAULT_QRIS_CONFIG } from '../shared/format';
 import type { AdminDeviceRecord } from '../shared/types';
 
 export default function Settings() {
-  const { account, email, adminName, call, logout, setPhase, toast, pulse } = useApp();
+  const { account, email, adminName, call, act, logout, setPhase, toast, pulse } = useApp();
   const { palette, surface, customHex, colors, setPalette, setSurface, setCustomHex } = useAppTheme();
   const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
   const [devices, setDevices] = useState<AdminDeviceRecord[] | null>(null);
@@ -85,6 +86,21 @@ export default function Settings() {
 
   const currentSurfaceMeta = APP_SURFACE_STYLES.find((s) => s.id === surface);
   const webUi = account?.settings;
+  const qrisCfg = { ...DEFAULT_QRIS_CONFIG, ...(account?.settings?.qris || {}) };
+  const hasQrisPayload = Boolean(qrisCfg.staticPayload?.trim());
+
+  const toggleQrisField = async (patch: { enabled?: boolean; includeInWa?: boolean }) => {
+    if (patch.enabled === true && !hasQrisPayload) {
+      toast('Payload QRIS statis belum diatur. Upload gambar QRIS 1x di Panel Admin Web.', true);
+      return;
+    }
+    const payload: Record<string, boolean> = {};
+    if (patch.enabled !== undefined) payload.qrisEnabled = patch.enabled;
+    if (patch.includeInWa !== undefined) payload.qrisIncludeInWa = patch.includeInWa;
+    setBusy('qris');
+    await act('Pengaturan QRIS DANA diperbarui.', 'saveSettings', payload);
+    setBusy('');
+  };
 
   return (
     <Screen scrollEnabled={!draggingControl}>
@@ -186,6 +202,28 @@ export default function Settings() {
           title="Atur tampilan & tema web global"
           onPress={() => router.push('/web-theme')}
         />
+      </Card>
+
+      <H2>Pembayaran QRIS DANA (Toggle cepat)</H2>
+      <Card style={{ gap: 8 }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          <P bold>{qrisCfg.merchantName || 'Griya Kost Putri'}</P>
+          <Badge text={qrisCfg.enabled && hasQrisPayload ? 'Aktif' : 'Nonaktif'} tone={qrisCfg.enabled && hasQrisPayload ? 'green' : 'soft'} />
+        </Row>
+        <KeyVal k="Payload QRIS statis" v={hasQrisPayload ? 'Terpasang' : 'Belum diatur di Web Admin'} />
+        <SwitchRow
+          label="Aktifkan QRIS DANA Dinamis"
+          value={Boolean(qrisCfg.enabled && hasQrisPayload)}
+          onChange={(enabled) => toggleQrisField({ enabled })}
+        />
+        <SwitchRow
+          label="Default lampirkan QRIS saat kirim WA Bot"
+          value={Boolean(qrisCfg.includeInWa)}
+          onChange={(includeInWa) => toggleQrisField({ includeInWa })}
+        />
+        <P muted size={12}>
+          Unggah &amp; pindai gambar QRIS statis awal cukup dilakukan 1x di Panel Admin Web.
+        </P>
       </Card>
 
       <H2>Tab di bawah</H2>

@@ -225,7 +225,15 @@ export function computeRoomDocState(
   const renewalMonths = Math.max(1, Number(r.approvedRenewalMonths || r.months || 1));
   const renewalStart = r.end || r.due || today;
   const renewalEnd = addMonthsIso(renewalStart, renewalMonths);
-  const renewalBilling = calcBilling(r.number, r.price, renewalMonths, 0, 'Terisi', 0, '');
+  const renewalBilling = calcBilling(
+    r.number,
+    r.price,
+    renewalMonths,
+    0,
+    'Terisi',
+    r.nextRenewalDiscount || 0,
+    r.nextRenewalDiscountNote || ''
+  );
 
   const daysToEnd = r.end ? diffIsoDays(today, r.end) : null;
   const inRenewalWindow = Boolean(

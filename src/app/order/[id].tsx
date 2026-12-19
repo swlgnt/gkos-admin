@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Linking } from 'react-native';
-import { Badge, Btn, Card, Empty, H1, KeyVal, P, Row, Screen } from '../../components/ui';
+import { Badge, Btn, Card, Empty, H1, KeyVal, P, Row, Screen, SwitchRow } from '../../components/ui';
 import { orderTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { isFromTenantApp, stripTenantAppTag } from '../../lib/tenantSource';
@@ -18,6 +18,7 @@ export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { account, act } = useApp();
   const [busy, setBusy] = useState('');
+  const [includeQris, setIncludeQris] = useState(Boolean(account?.settings?.qris?.includeInWa ?? true));
   const o = (account?.orders || []).find((x) => x.invoiceId === id);
 
   if (!o) {
@@ -30,6 +31,12 @@ export default function OrderDetail() {
   const pending = o.status === 'WAITING_TRANSFER' || o.status === 'WAITING_VERIFICATION';
   const fromTenantApp = isFromTenantApp(o.notes);
   const cleanNotes = stripTenantAppTag(o.notes);
+  const qrisReady = Boolean(
+    o.status === 'WAITING_TRANSFER' &&
+      account?.settings?.qris?.enabled &&
+      account?.settings?.qris?.staticPayload?.trim() &&
+      Number(o.payAmount || 0) > 0
+  );
 
   const run = async (key: string, label: string, fn: string, ...args: unknown[]) => {
     setBusy(key);
@@ -98,6 +105,15 @@ export default function OrderDetail() {
       {pending ? (
         <>
           <Btn icon="checkmark-circle-outline" title="Konfirmasi bayar" onPress={confirmPay} busy={busy === 'ok'} />
+          {qrisReady ? (
+            <Card style={{ gap: 2 }}>
+              <SwitchRow
+                label="Lampirkan QRIS DANA Dinamis saat kirim WA Bot"
+                value={includeQris}
+                onChange={setIncludeQris}
+              />
+            </Card>
+          ) : null}
           <Row>
             <Btn
               style={{ flex: 1 }}
@@ -105,7 +121,16 @@ export default function OrderDetail() {
               icon="paper-plane-outline"
               title="WA Bot"
               busy={busy === 'bot'}
-              onPress={() => run('bot', `Pengingat WA Bot untuk ${o.invoiceId} terkirim.`, 'sendOrderWaBotReminder', o.invoiceId, '')}
+              onPress={() =>
+                run(
+                  'bot',
+                  `Pengingat WA Bot untuk ${o.invoiceId} terkirim.`,
+                  'sendOrderWaBotReminder',
+                  o.invoiceId,
+                  '',
+                  qrisReady ? includeQris : false
+                )
+              }
             />
             {o.phone ? (
               <Btn

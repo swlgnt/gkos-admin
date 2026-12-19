@@ -101,3 +101,40 @@ export function backendIsOutdated(version?: string): boolean {
   if (!version) return true;
   return String(version).localeCompare(MIN_BACKEND_VERSION, 'en', { numeric: true }) < 0;
 }
+
+/** Uploads a compressed image data URL to Google Drive via /api/upload-media (admin session token). */
+export async function uploadAdminMedia(
+  token: string,
+  dataUrl: string,
+  prefix = 'PROMO-FLASH'
+): Promise<{ url: string; driveUrl?: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/upload-media`, {
+      method: 'POST',
+      headers: buildRpcHeaders(),
+      body: JSON.stringify({ token, dataUrl, prefix }),
+      signal: ctrl.signal,
+    });
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === 'AbortError';
+    throw new ApiError(
+      aborted ? 'Unggah gambar terlalu lama. Coba lagi.' : 'Tidak ada koneksi internet atau server tidak bisa dihubungi.'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await res.text();
+  let json: { ok?: boolean; url?: string; driveUrl?: string; error?: string } | null = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new ApiError('Respon unggah gambar tidak valid.', res.status);
+  }
+  if (!res.ok || !json || !json.ok || !json.url) {
+    throw new ApiError((json && json.error) || `Gagal mengunggah gambar (HTTP ${res.status}).`, res.status);
+  }
+  return { url: json.url, driveUrl: json.driveUrl };
+}

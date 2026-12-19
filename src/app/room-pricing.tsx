@@ -1,15 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Badge, Btn, Card, Chips, Field, H2, Label, P, Row, Screen, SwitchRow } from '../components/ui';
 import { sortedRooms } from '../lib/derive';
 import { useApp } from '../lib/store';
 import { useAppTheme } from '../lib/theme';
-import { formatRp, padRoom, todayWibIso } from '../shared/format';
-import type { RoomSaleRule, SaleDiscountTiming, SaleDiscountType } from '../shared/types';
+import { DEFAULT_FLASH_PROMO, extractDriveImageUrl, formatRp, padRoom, todayWibIso } from '../shared/format';
+import type { FlashPromoConfig, RoomSaleRule, SaleDiscountTiming, SaleDiscountType } from '../shared/types';
 
-type TabMode = 'price' | 'sale';
+type TabMode = 'price' | 'sale' | 'flash';
 
 const BANNER_PRESETS = [
   { label: 'Zamrud', bg: '#059669', text: '#FFFFFF' },
@@ -58,10 +59,11 @@ function createEmptyDraft(initialRooms: number[] = []): RoomSaleRule {
 
 export default function RoomPricingScreen() {
   const params = useLocalSearchParams<{ tab?: string; room?: string }>();
-  const { account, act, toast } = useApp();
+  const { account, act, uploadMedia, toast } = useApp();
   const { colors } = useAppTheme();
 
-  const initialTab: TabMode = params.tab === 'sale' ? 'sale' : 'price';
+  const initialTab: TabMode =
+    params.tab === 'sale' ? 'sale' : params.tab === 'flash' ? 'flash' : 'price';
   const preselectRoom = Number(params.room || 0);
   const initialRooms = preselectRoom >= 1 && preselectRoom <= 16 ? [preselectRoom] : [];
 
@@ -69,7 +71,7 @@ export default function RoomPricingScreen() {
   const rooms = sortedRooms(account);
 
   useEffect(() => {
-    if (params.tab === 'sale' || params.tab === 'price') {
+    if (params.tab === 'sale' || params.tab === 'price' || params.tab === 'flash') {
       setMode(params.tab);
     }
   }, [params.tab]);
@@ -138,6 +140,70 @@ export default function RoomPricingScreen() {
   const savedSales = useMemo(() => account?.settings?.roomSales || [], [account]);
   const [draft, setDraft] = useState<RoomSaleRule>(() => createEmptyDraft(initialRooms));
   const [busySale, setBusySale] = useState(false);
+
+  // ---------- Flash Promo Popup Beranda ----------
+  const [flashDraft, setFlashDraft] = useState<FlashPromoConfig>(() => ({
+    ...DEFAULT_FLASH_PROMO,
+    ...(account?.settings?.flashPromo || {}),
+  }));
+  const [flashSynced, setFlashSynced] = useState(false);
+  const [busyFlash, setBusyFlash] = useState(false);
+  const [uploadingPoster, setUploadingPoster] = useState(false);
+
+  useEffect(() => {
+    if (flashSynced || !account?.settings?.flashPromo) return;
+    setFlashDraft({ ...DEFAULT_FLASH_PROMO, ...account.settings.flashPromo });
+    setFlashSynced(true);
+  }, [account?.settings?.flashPromo, flashSynced]);
+
+  const patchFlash = (p: Partial<FlashPromoConfig>) => setFlashDraft((f) => ({ ...f, ...p }));
+
+  const pickAndUploadPoster = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      toast('Izin akses galeri dibutuhkan untuk memilih poster promo.', true);
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.72,
+      base64: true,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    if (!asset.base64) {
+      toast('Gagal membaca data gambar. Coba pilih foto lain.', true);
+      return;
+    }
+    const approxBytes = Math.ceil((asset.base64.length * 3) / 4);
+    if (approxBytes > 2_500_000) {
+      toast('Ukuran gambar melebihi 2,5 MB. Pilih foto yang lebih kecil.', true);
+      return;
+    }
+    const rawMime = String(asset.mimeType || 'image/jpeg').toLowerCase();
+    const mime =
+      rawMime === 'image/png' || rawMime === 'image/webp' ? rawMime : 'image/jpeg';
+    const dataUrl = `data:${mime};base64,${asset.base64}`;
+    setUploadingPoster(true);
+    try {
+      const url = await uploadMedia(dataUrl, 'PROMO-FLASH');
+      patchFlash({ imageUrl: url });
+      toast('Poster berhasil diunggah. Tekan Simpan Flash Promo untuk menerapkan.');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal mengunggah poster.', true);
+    } finally {
+      setUploadingPoster(false);
+    }
+  };
+
+  const saveFlashPromo = async () => {
+    setBusyFlash(true);
+    await act('Pengaturan Flash Promo Popup disimpan.', 'saveSettings', {
+      flashPromo: flashDraft,
+    });
+    setBusyFlash(false);
+  };
 
   const patchDraft = (p: Partial<RoomSaleRule>) => setDraft((d) => ({ ...d, ...p }));
 
@@ -245,11 +311,13 @@ export default function RoomPricingScreen() {
   return (
     <Screen>
       <Chips<TabMode>
+        scroll
         value={mode}
         onChange={setMode}
         options={[
-          { value: 'price', label: 'Harga kamar (Bulk / Satuan)' },
+          { value: 'price', label: 'Harga kamar' },
           { value: 'sale', label: `Diskon & Sale (${savedSales.filter((x) => x.enabled).length})` },
+          { value: 'flash', label: flashDraft.enabled ? 'Flash Popup · Aktif' : 'Flash Popup' },
         ]}
       />
 
@@ -302,7 +370,7 @@ export default function RoomPricingScreen() {
 
           <Btn icon="save-outline" title="Simpan semua perubahan harga" onPress={savePrices} busy={busyPrice} />
         </>
-      ) : (
+      ) : mode === 'sale' ? (
         <>
           <H2>Daftar promo diskon tersimpan ({savedSales.length})</H2>
           {savedSales.length === 0 ? (
@@ -511,6 +579,196 @@ export default function RoomPricingScreen() {
             {draft.id ? <Btn tone="quiet" title="Batal ubah (buat baru)" onPress={() => setDraft(createEmptyDraft())} /> : null}
           </Card>
         </>
+      ) : (
+        <>
+          <H2>Flash Promo Popup Beranda</H2>
+          <Card style={{ gap: 12 }}>
+            <View style={[rp.flashPreview, { backgroundColor: flashDraft.bgColor || '#0d4a38' }]}>
+              {(flashDraft.mode === 'image' || flashDraft.mode === 'both') && flashDraft.imageUrl.trim() ? (
+                <Image
+                  source={{ uri: extractDriveImageUrl(flashDraft.imageUrl) }}
+                  style={rp.flashPoster}
+                  resizeMode="contain"
+                />
+              ) : null}
+              {flashDraft.mode !== 'image' || !flashDraft.imageUrl.trim() ? (
+                <View style={{ gap: 4 }}>
+                  {flashDraft.badge ? (
+                    <Text style={[rp.flashBadge, { color: flashDraft.textColor || '#FFFFFF' }]}>
+                      {flashDraft.badge}
+                    </Text>
+                  ) : null}
+                  <Text style={{ color: flashDraft.textColor || '#FFFFFF', fontWeight: '800', fontSize: 16 }}>
+                    {flashDraft.title || 'Judul Promo'}
+                  </Text>
+                  {flashDraft.body ? (
+                    <Text style={{ color: flashDraft.textColor || '#FFFFFF', fontSize: 12, opacity: 0.92 }}>
+                      {flashDraft.body}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+
+            <SwitchRow
+              label="Aktifkan Flash Screen Popup di Beranda"
+              value={flashDraft.enabled}
+              onChange={(enabled) => patchFlash({ enabled })}
+            />
+
+            <Label>Mode tampilan popup</Label>
+            <Chips<FlashPromoConfig['mode']>
+              value={flashDraft.mode}
+              onChange={(m) => patchFlash({ mode: m })}
+              options={[
+                { value: 'both', label: 'Poster + Teks' },
+                { value: 'image', label: 'Poster saja' },
+                { value: 'text', label: 'Teks saja' },
+              ]}
+            />
+
+            <Label>Poster gambar (Galeri HP atau URL)</Label>
+            <Row style={{ gap: 8 }}>
+              <Btn
+                small
+                icon="images-outline"
+                title="Pilih & unggah poster"
+                style={{ flex: 1.4 }}
+                busy={uploadingPoster}
+                onPress={pickAndUploadPoster}
+              />
+              {flashDraft.imageUrl ? (
+                <Btn
+                  small
+                  tone="quiet"
+                  icon="trash-outline"
+                  title="Hapus"
+                  style={{ flex: 0.8 }}
+                  onPress={() => patchFlash({ imageUrl: '' })}
+                />
+              ) : null}
+            </Row>
+            <Field
+              label="URL poster gambar"
+              value={flashDraft.imageUrl}
+              onChangeText={(imageUrl) => patchFlash({ imageUrl })}
+              autoCapitalize="none"
+              placeholder="https://..."
+            />
+
+            <Field
+              label="Badge atas"
+              value={flashDraft.badge}
+              onChangeText={(badge) => patchFlash({ badge })}
+              placeholder="PROMO SPESIAL"
+            />
+            <Field
+              label="Judul promo"
+              value={flashDraft.title}
+              onChangeText={(title) => patchFlash({ title })}
+              placeholder="Promo Sewa Kamar Griya Kost Putri"
+            />
+            <Field
+              label="Isi keterangan"
+              value={flashDraft.body}
+              onChangeText={(body) => patchFlash({ body })}
+              multiline
+              style={{ minHeight: 96 }}
+            />
+            <Row style={{ gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="Teks tombol CTA"
+                  value={flashDraft.ctaLabel}
+                  onChangeText={(ctaLabel) => patchFlash({ ctaLabel })}
+                  placeholder="Lihat Kamar"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Field
+                  label="Tautan CTA"
+                  value={flashDraft.ctaHref}
+                  onChangeText={(ctaHref) => patchFlash({ ctaHref })}
+                  autoCapitalize="none"
+                  placeholder="#directory"
+                />
+              </View>
+            </Row>
+
+            <Label>Warna kartu popup</Label>
+            <Row style={{ flexWrap: 'wrap', gap: 8 }}>
+              {BANNER_PRESETS.map((bp) => {
+                const on = flashDraft.bgColor === bp.bg;
+                return (
+                  <Pressable
+                    key={bp.label}
+                    onPress={() => patchFlash({ bgColor: bp.bg, textColor: bp.text })}
+                    style={[
+                      rp.colorPill,
+                      {
+                        backgroundColor: bp.bg,
+                        borderColor: on ? colors.ink : 'transparent',
+                        borderWidth: on ? 2.5 : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: bp.text, fontSize: 12, fontWeight: '800' }}>{bp.label}</Text>
+                    {on ? <Ionicons name="checkmark" size={14} color={bp.text} /> : null}
+                  </Pressable>
+                );
+              })}
+            </Row>
+
+            <Label>Frekuensi tampil</Label>
+            <Chips<FlashPromoConfig['frequency']>
+              value={flashDraft.frequency}
+              onChange={(frequency) => patchFlash({ frequency })}
+              options={[
+                { value: 'session', label: '1x per sesi' },
+                { value: 'daily', label: '1x per hari' },
+                { value: 'always', label: 'Setiap buka' },
+              ]}
+            />
+            <Field
+              label="Tutup otomatis (detik, 0 = manual)"
+              value={String(flashDraft.autoCloseSec || 0)}
+              onChangeText={(v) => patchFlash({ autoCloseSec: Math.min(60, digitsOnly(v)) })}
+              keyboardType="number-pad"
+            />
+
+            <Field
+              label="Mulai tampil (WIB, YYYY-MM-DDTHH:mm)"
+              value={flashDraft.startAt}
+              onChangeText={(startAt) => patchFlash({ startAt })}
+              placeholder="Kosong = langsung aktif"
+            />
+            <Field
+              label="Berakhir (WIB, YYYY-MM-DDTHH:mm)"
+              value={flashDraft.endAt}
+              onChangeText={(endAt) => patchFlash({ endAt })}
+              placeholder="Kosong = tanpa batas"
+            />
+            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+              {[3, 7, 14].map((d) => (
+                <Btn
+                  key={d}
+                  small
+                  tone="quiet"
+                  title={`+${d} hari`}
+                  onPress={() => patchFlash({ startAt: wibDateTimeNow(0), endAt: wibDateTimeNow(d) })}
+                />
+              ))}
+              <Btn
+                small
+                tone="quiet"
+                title="Tanpa jadwal"
+                onPress={() => patchFlash({ startAt: '', endAt: '' })}
+              />
+            </Row>
+
+            <Btn icon="save-outline" title="Simpan Flash Promo Popup" onPress={saveFlashPromo} busy={busyFlash} />
+          </Card>
+        </>
       )}
     </Screen>
   );
@@ -553,5 +811,24 @@ const rp = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 8,
+  },
+  flashPreview: {
+    borderRadius: 16,
+    padding: 14,
+    gap: 10,
+    overflow: 'hidden',
+  },
+  flashPoster: {
+    width: '100%',
+    height: 180,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.18)',
+  },
+  flashBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    opacity: 0.9,
   },
 });

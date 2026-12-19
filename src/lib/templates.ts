@@ -1,5 +1,5 @@
 import type { GroupTemplateContext } from '../shared/waTemplates';
-import type { AccountPayload, MgmConfig } from '../shared/types';
+import type { AccountPayload, MgmConfig, MgmDisplayPlacement } from '../shared/types';
 
 /** Same context the web's Bot settings uses to fill group templates. */
 export function groupContext(acc: AccountPayload | null): GroupTemplateContext {
@@ -11,6 +11,7 @@ export function groupContext(acc: AccountPayload | null): GroupTemplateContext {
     rewardValue: Number(raw.mgmRewardValue || 50000),
     headline: String(raw.mgmHeadline || ''),
     description: String(raw.mgmDescription || ''),
+    displayPlacement: (raw.mgmDisplayPlacement as MgmDisplayPlacement) || 'both',
   };
   return {
     settings: st,

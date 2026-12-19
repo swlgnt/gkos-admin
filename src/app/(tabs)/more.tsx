@@ -11,6 +11,7 @@ export default function More() {
   const fbNew = (account?.feedbacks || []).filter((f) => f.status === 'Baru').length;
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
   const activeSales = (account?.settings?.roomSales || []).filter((s) => s.enabled).length;
+  const pendingMgm = (account?.mgmClaims || []).filter((c) => c.status === 'PENDING').length;
 
   return (
     <Screen tabScreen tabName="more" title="Lainnya" onRefresh={() => refresh()}>
@@ -63,6 +64,14 @@ export default function More() {
         right={activeSales ? <Badge text={`${activeSales} aktif`} tone="amber" /> : undefined}
         onPress={() => router.push('/room-pricing')}
       />
+      <ListItem
+        icon="gift-outline"
+        tone="green"
+        title="Member Get Member (MGM)"
+        subtitle="Proses klaim potongan bulan depan / token listrik & atur lokasi banner."
+        right={pendingMgm ? <Badge text={`${pendingMgm} menunggu`} tone="amber" /> : undefined}
+        onPress={() => router.push('/mgm')}
+      />
       <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/keuangan')} />
       <ListItem icon="add-circle-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
       <ListItem
@@ -83,8 +92,13 @@ export default function More() {
       <ListItem icon="calendar-outline" tone="violet" title="Kalender hunian" subtitle="Kapan kamar terisi, kosong, dan siapa yang keluar." onPress={() => router.push('/calendar')} />
 
       <H2>Pesan & pengumuman</H2>
-      <ListItem icon="logo-whatsapp" tone="green" title="Template WA" subtitle="Semua template dari web, sesuai kondisi kamar. Pratinjau lalu salin." onPress={() => router.push('/templates')} />
-      <ListItem icon="megaphone-outline" tone="amber" title="Pengumuman grup WA" subtitle="Kirim ke Grup Penghuni atau Grup Admin lewat bot." onPress={() => router.push('/announce')} />
+      <ListItem
+        icon="logo-whatsapp"
+        tone="green"
+        title="Pesan & pengumuman WA"
+        subtitle="Grup Penghuni, Grup Admin & Personal. Salin, kirim bot, atau kirim WA."
+        onPress={() => router.push('/templates')}
+      />
       <ListItem
         icon="chatbubble-ellipses-outline"
         tone="sky"

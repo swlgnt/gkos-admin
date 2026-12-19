@@ -19,6 +19,8 @@ export default function RoomDetail() {
   const { account, act } = useApp();
   const [mode, setMode] = useState<Mode>('view');
   const [busy, setBusy] = useState('');
+  const [includePdf, setIncludePdf] = useState(true);
+  const [includeQris, setIncludeQris] = useState(Boolean(account?.settings?.qris?.includeInWa ?? true));
   const r = (account?.rooms || []).find((x) => String(x.number) === String(number));
 
   if (!r) {
@@ -44,6 +46,9 @@ export default function RoomDetail() {
   const g = graceLabel(r, account);
   const waMode: 'invoice' | 'renewal' = ds.isPaid ? 'renewal' : 'invoice';
   const tenant = r.name || 'Penghuni';
+  const qrisReady = Boolean(
+    account?.settings?.qris?.enabled && account?.settings?.qris?.staticPayload?.trim()
+  );
 
   return (
     <Screen>
@@ -59,6 +64,12 @@ export default function RoomDetail() {
         <KeyVal k="Harga" v={`${formatRp(r.price)}/bln`} />
         {Number(r.customDiscount || 0) > 0 ? (
           <KeyVal k="Diskon khusus" v={`${formatRp(Number(r.customDiscount))}${r.customDiscountNote ? ` (${r.customDiscountNote})` : ''}`} />
+        ) : null}
+        {Number(r.nextRenewalDiscount || 0) > 0 ? (
+          <KeyVal
+            k="Bonus MGM bulan depan"
+            v={`-${formatRp(Number(r.nextRenewalDiscount))}${r.nextRenewalDiscountNote ? ` (${r.nextRenewalDiscountNote})` : ''}`}
+          />
         ) : null}
         {r.sale ? <Badge text={`Promo aktif: ${r.sale.label || 'Sale'}`} tone="amber" /> : null}
         {r.status !== 'Kosong' ? (
@@ -98,6 +109,12 @@ export default function RoomDetail() {
       {r.status !== 'Kosong' ? (
         <>
           <H2>Tagihan & pengingat</H2>
+          <Card style={{ gap: 2 }}>
+            <SwitchRow label="Sertakan tautan PDF saat kirim WA Bot" value={includePdf} onChange={setIncludePdf} />
+            {qrisReady ? (
+              <SwitchRow label="Lampirkan QRIS DANA Dinamis saat kirim WA Bot" value={includeQris} onChange={setIncludeQris} />
+            ) : null}
+          </Card>
           <Row>
             {r.phone ? (
               <Btn
@@ -111,10 +128,20 @@ export default function RoomDetail() {
               style={{ flex: 1 }}
               tone="quiet"
               icon="paper-plane-outline"
-              title="WA Bot + PDF"
+              title={includePdf ? 'WA Bot + PDF' : 'WA Bot'}
               busy={busy === 'bot'}
               onPress={() =>
-                run('bot', `Pesan ${waMode === 'renewal' ? 'perpanjangan' : 'tagihan'} terkirim lewat WA Bot.`, 'sendRoomWaBotReminder', r.number, waMode, '', r.months, true)
+                run(
+                  'bot',
+                  `Pesan ${waMode === 'renewal' ? 'perpanjangan' : 'tagihan'} terkirim lewat WA Bot.`,
+                  'sendRoomWaBotReminder',
+                  r.number,
+                  waMode,
+                  '',
+                  r.months,
+                  includePdf,
+                  qrisReady ? includeQris : false
+                )
               }
             />
           </Row>

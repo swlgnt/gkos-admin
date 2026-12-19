@@ -1,4 +1,15 @@
-import type { AppearanceConfig, BankAccount, DatePrecision, OrderStatus, PaymentConfig, PromoConfig } from './types';
+import type {
+  AppearanceConfig,
+  BankAccount,
+  DatePrecision,
+  FlashPromoConfig,
+  MudikTermsConfig,
+  OrderStatus,
+  PaymentConfig,
+  PromoConfig,
+  QrisConfig,
+  WaCustomCommand,
+} from './types';
 
 export const BRAND_FULL = 'Griya Kost Putri';
 export const BRAND_SHORT = 'G Kost';
@@ -257,6 +268,308 @@ export function getBankAccountsList(cfg?: Partial<PaymentConfig> | null): BankAc
       accountHolder: cfg?.bankAccountHolder || DEFAULT_PAYMENT_CONFIG.bankAccountHolder,
     },
   ];
+}
+
+export const DEFAULT_FLASH_PROMO: FlashPromoConfig = {
+  enabled: false,
+  mode: 'both',
+  imageUrl: '',
+  badge: 'PROMO SPESIAL',
+  title: 'Promo Sewa Kamar Griya Kost Putri',
+  body: 'Nikmati potongan harga sewa khusus bulan ini. Cek kamar kosong sekarang sebelum kehabisan!',
+  ctaLabel: 'Lihat Kamar Tersedia',
+  ctaHref: '#directory',
+  bgColor: '#0d4a38',
+  textColor: '#ffffff',
+  startAt: '',
+  endAt: '',
+  frequency: 'session',
+  autoCloseSec: 0,
+};
+
+export const DEFAULT_QRIS_CONFIG: QrisConfig = {
+  enabled: false,
+  staticPayload: '',
+  merchantName: 'Griya Kost Putri (G Kost)',
+  note: 'Scan menggunakan DANA, m-Banking, GoPay, OVO, atau ShopeePay. Nominal otomatis terisi sesuai tagihan, lalu unggah screenshot bukti bayar.',
+  includeInPdf: true,
+  includeInWa: true,
+};
+
+export const DEFAULT_MUDIK_TERMS: MudikTermsConfig = {
+  enabled: true,
+  title: 'Syarat & Ketentuan Mudik / Liburan',
+  content: [
+    '1. Pemberitahuan kepada Pengelola: Penghuni yang akan mudik, pulang kampung, atau bepergian dalam jangka waktu lama wajib memberitahu pengelola tanggal keberangkatan dan perkiraan tanggal kembali.',
+    '2. Pemeriksaan Keamanan Kamar: Sebelum meninggalkan kamar, pastikan AC, lampu, kipas angin, dan seluruh perangkat elektronik telah dimatikan serta colokan listrik dicabut. Pastikan keran air tertutup rapat, jendela tertutup, dan pintu kamar terkunci dengan baik.',
+    '3. Barang Berharga & Kebersihan: Bawa atau amankan barang berharga pribadi (laptop, perhiasan, dokumen penting, uang tunai). Kosongkan sampah makanan dari kamar agar tidak menimbulkan bau atau mengundang hama.',
+    '4. Ketentuan Sepeda Motor: Penghuni diupayakan untuk tidak meninggalkan sepeda motor di area kos selama mudik atau liburan panjang. Apabila terpaksa harus meninggalkan sepeda motor di kos, penghuni wajib melapor kepada pengelola terlebih dahulu dan akan diberikan pinjaman pengaman tambahan berupa kunci rem cakram yang wajib dipasang bersama kunci stang/ganda serta dikembalikan kepada pengelola saat penghuni kembali ke kos.',
+    '5. Kewajiban Sewa & Keamanan Gerbang: Masa sewa dan kewajiban pembayaran tetap berjalan sesuai jadwal/jatuh tempo selama kamar masih ditempati. Pastikan gerbang selalu dikunci kembali saat keluar menuju perjalanan.',
+  ].join('\n\n'),
+};
+
+export const DEFAULT_WA_BUILTIN_COMMANDS: WaCustomCommand[] = [
+  // Umum (semua zona)
+  {
+    id: 'builtin-bantuan',
+    command: '/bantuan',
+    description: 'Tampilkan daftar perintah Bot WA otomatis sesuai zona pengirim',
+    zone: 'all',
+    reply: '{{pembuka}}\n\n📋 *Menu Perintah Bot WA {{nama_kos}}*\n\n{{daftar_perintah}}\n\n🌐 Portal penghuni: {{link_portal}}\n\n{{penutup}}',
+    showInHelp: false,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-rekening',
+    command: '/rekening',
+    description: 'Nomor rekening resmi pembayaran',
+    zone: 'all',
+    reply: '{{pembuka}}\n\n🏦 *Rekening Resmi {{nama_kos}}*\n\n{{rekening}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-tatatertib',
+    command: '/tatatertib',
+    description: 'Ringkasan tata tertib & tautan PDF lengkap',
+    zone: 'all',
+    reply:
+      '{{pembuka}}\n\n📜 *Tata Tertib {{nama_kos}}*\n\n' +
+      '1. *Pembayaran Tepat Waktu:* Sesuai kesepakatan tanggal masuk atau maksimal 7 hari setelah menempati kamar.\n' +
+      '2. *Gerbang & Keamanan:* Selalu kunci gerbang saat keluar/masuk (*pukul 21.00 WIB wajib dikunci*).\n' +
+      '3. *1 Kamar 1 Penghuni:* Khusus putri; menginapkan tamu wajib izin pengelola.\n' +
+      '4. *Tamu Lawan Jenis:* Hanya di ruang tamu/teras depan maksimal pukul 21.00 WIB.\n' +
+      '5. *Kebersihan & Ketenangan:* Jaga kebersihan kamar & fasilitas bersama.\n\n' +
+      '📄 PDF Tata Tertib Lengkap:\n{{tatatertib_pdf}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'cmd-mudik',
+    command: '/mudik',
+    description: 'Syarat & ketentuan meninggalkan kos saat mudik/liburan',
+    zone: 'all',
+    reply: '{{pembuka}}\n\n*{{judul_mudik}}*\n\n{{syarat_mudik}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  // Penghuni (terdaftar)
+  {
+    id: 'builtin-infokamar',
+    command: '/infokamar',
+    description: 'Cek lama menempati & sisa hari sewa',
+    zone: 'tenant',
+    reply:
+      '{{pembuka}}\n\n🏠 *Kamar {{nomor_kamar}}* ({{status_kamar}}) · {{nama}}\n' +
+      '• No. HP: {{no_hp}}\n' +
+      '• Email: {{email}}\n' +
+      '• Masuk: {{tgl_masuk}} ({{lama_tinggal}})\n' +
+      '• Selesai: {{tgl_selesai}} ({{sisa_hari}})\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-invoice',
+    command: '/invoice',
+    description: 'Ringkasan & tautan cetak Invoice PDF',
+    zone: 'tenant',
+    reply:
+      '{{pembuka}}\n\n🧾 *Ringkasan Invoice / Tagihan · Kamar {{nomor_kamar}}*\n' +
+      '• Penghuni: {{nama}}\n' +
+      '• Periode: {{tgl_masuk}} s/d {{tgl_selesai}}\n' +
+      '• Total: *{{total_tagihan}}*\n' +
+      '• Dibayar: {{sudah_dibayar}}\n' +
+      '• Sisa: *{{sisa_tagihan}}*\n\n' +
+      '📄 Tautan Dokumen PDF:\n{{link_pdf}}\n\n' +
+      '🌐 Portal: {{link_portal}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-kuitansi',
+    command: '/kuitansi',
+    description: 'Ringkasan & tautan cetak Kuitansi PDF',
+    zone: 'tenant',
+    reply:
+      '{{pembuka}}\n\n🧾 *Kuitansi Pembayaran · Kamar {{nomor_kamar}}*\n' +
+      '• Penghuni: {{nama}}\n' +
+      '• Periode: {{tgl_masuk}} s/d {{tgl_selesai}}\n' +
+      '• Total: *{{total_tagihan}}*\n' +
+      '• Dibayar: {{sudah_dibayar}}\n' +
+      '• Sisa: *{{sisa_tagihan}}*\n\n' +
+      '📄 Tautan Dokumen PDF:\n{{link_pdf}}\n\n' +
+      '🌐 Portal: {{link_portal}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-tagihan',
+    command: '/tagihan',
+    description: 'Cek status kamar, tagihan & sisa bayar',
+    zone: 'tenant',
+    reply:
+      '{{pembuka}}\n\n🧾 *Ringkasan Tagihan · Kamar {{nomor_kamar}}*\n' +
+      '• Penghuni: {{nama}}\n' +
+      '• Periode: {{tgl_masuk}} s/d {{tgl_selesai}}\n' +
+      '• Total: *{{total_tagihan}}*\n' +
+      '• Dibayar: {{sudah_dibayar}}\n' +
+      '• Sisa: *{{sisa_tagihan}}*\n\n' +
+      '📄 Tautan Dokumen PDF:\n{{link_pdf}}\n\n' +
+      '🌐 Portal: {{link_portal}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  // Admin (data live)
+  {
+    id: 'builtin-kamar',
+    command: '/kamar',
+    description: 'Ringkasan seluruh kamar (Admin) / tagihan pribadi (Penghuni)',
+    zone: 'admin',
+    reply: '{{pembuka}}\n\n{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-kosong',
+    command: '/kosong',
+    description: 'Daftar kamar kosong & tarif',
+    zone: 'admin',
+    reply: '{{pembuka}}\n\n{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-pesanan',
+    command: '/pesanan',
+    description: 'Daftar pesanan aktif & bukti transfer',
+    zone: 'admin',
+    reply: '{{pembuka}}\n\n{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-jatuhtempo',
+    command: '/jatuhtempo',
+    description: 'Daftar kamar belum lunas / jatuh tempo',
+    zone: 'admin',
+    reply: '{{pembuka}}\n\n{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-keuangan',
+    command: '/keuangan',
+    description: 'Rekap kas, pemasukan & pengeluaran',
+    zone: 'admin',
+    reply: '{{pembuka}}\n\n{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-konfirmasi',
+    command: '/konfirmasi',
+    description: 'Konfirmasi pembayaran (/konfirmasi <INVOICE>)',
+    zone: 'admin',
+    reply: '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-batal',
+    command: '/batal',
+    description: 'Batalkan hold pesanan (/batal <INVOICE>)',
+    zone: 'admin',
+    reply: '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-masuk',
+    command: '/masuk',
+    description: 'Catat pemasukan (/masuk <nominal> <kategori> [catatan])',
+    zone: 'admin',
+    reply: '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-keluar',
+    command: '/keluar',
+    description: 'Catat pengeluaran (/keluar <nominal> <kategori> [catatan])',
+    zone: 'admin',
+    reply: '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+];
+
+export const DEFAULT_WA_CUSTOM_COMMANDS: WaCustomCommand[] = DEFAULT_WA_BUILTIN_COMMANDS;
+
+/**
+ * Merges saved admin overrides & custom commands with all built-in WA bot commands
+ * so every existing command is always visible and editable from Settings.
+ */
+export function mergeWaCommandsWithBuiltins(saved?: WaCustomCommand[] | null): WaCustomCommand[] {
+  const safeSaved = Array.isArray(saved) ? saved : [];
+  const byCmd = new Map<string, WaCustomCommand>();
+  for (const item of safeSaved) {
+    if (!item || typeof item !== 'object') continue;
+    const raw = String(item.command || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (!raw) continue;
+    const cmd = raw.startsWith('/') ? raw : `/${raw}`;
+    byCmd.set(cmd, { ...item, command: cmd });
+  }
+
+  const out: WaCustomCommand[] = DEFAULT_WA_BUILTIN_COMMANDS.map((def) => {
+    const ov = byCmd.get(def.command);
+    if (!ov) return { ...def };
+    byCmd.delete(def.command);
+    return {
+      ...def,
+      ...ov,
+      id: def.id,
+      command: def.command,
+      zone: def.zone,
+      builtIn: true,
+      reply: ov.reply?.trim() ? ov.reply : def.reply,
+    };
+  });
+
+  for (const extra of byCmd.values()) {
+    out.push({ ...extra, builtIn: false });
+  }
+  return out;
+}
+
+/**
+ * Converts a Google Drive share link to a direct display image URL
+ * suitable for <img> tags across desktop and mobile browsers.
+ */
+export function extractDriveImageUrl(rawUrl?: string | null): string {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  const mFile = s.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i);
+  if (mFile?.[1]) return `https://lh3.googleusercontent.com/d/${mFile[1]}`;
+  const mOpen = s.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]+)/i);
+  if (mOpen?.[1]) return `https://lh3.googleusercontent.com/d/${mOpen[1]}`;
+  return s;
 }
 
 export function padRoom(n: number | string): string {
