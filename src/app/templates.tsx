@@ -5,6 +5,7 @@ import { Alert, Linking, View } from 'react-native';
 import { Badge, Btn, Card, Chips, Empty, Field, Label, P, Row, Screen, SwitchRow } from '../components/ui';
 import { docStateOf, sortedRooms } from '../lib/derive';
 import { useApp } from '../lib/store';
+import type { TabName } from '../lib/tabPrefs';
 import { groupContext } from '../lib/templates';
 import { DEFAULT_MUDIK_TERMS, padRoom, waToNumberUrl } from '../shared/format';
 import {
@@ -34,8 +35,16 @@ function onlyDigits(v: string) {
 }
 
 /** Unified WhatsApp Messages & Group Announcements screen (Grup Penghuni, Grup Admin, Personal). */
-export default function Templates({ defaultTarget }: { defaultTarget?: Target }) {
-  const { account, act, toast } = useApp();
+export default function Templates({
+  defaultTarget,
+  tabScreen,
+  tabName,
+}: {
+  defaultTarget?: Target;
+  tabScreen?: boolean;
+  tabName?: TabName;
+}) {
+  const { account, act, refresh, toast } = useApp();
   const settings = account?.settings || null;
   const ctx = useMemo(() => groupContext(account), [account]);
   const rooms = sortedRooms(account).filter((r) => r.status !== 'Kosong');
@@ -243,7 +252,12 @@ export default function Templates({ defaultTarget }: { defaultTarget?: Target })
   };
 
   return (
-    <Screen>
+    <Screen
+      tabScreen={tabScreen}
+      tabName={tabName}
+      title={tabScreen ? 'Pesan & pengumuman WA' : undefined}
+      onRefresh={() => refresh()}
+    >
       <P muted>Satu tempat untuk semua template pesan: Grup Penghuni, Grup Admin, maupun chat Personal.</P>
 
       <Label>Tujuan pesan</Label>
@@ -389,8 +403,9 @@ export default function Templates({ defaultTarget }: { defaultTarget?: Target })
         value={msg}
         onChangeText={setMsg}
         multiline
+        scrollEnabled
         placeholder="Pilih template atau tulis pesan sendiri..."
-        style={{ minHeight: 200 }}
+        style={{ height: 240 }}
       />
       <Row style={{ gap: 8 }}>
         <Btn

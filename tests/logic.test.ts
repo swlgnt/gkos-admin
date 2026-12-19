@@ -19,6 +19,7 @@ import {
   DEFAULT_HIDDEN_TABS,
   DEFAULT_TAB_ORDER,
   firstVisibleTab,
+  migrateTabPrefsV2ToV3,
   moveTabInOrder,
   normalizeHiddenTabs,
   normalizeTabOrder,
@@ -197,24 +198,34 @@ test('buildRpcHeaders includes X-GKos-App-Key only when configured', () => {
   assert.equal(withKey[ADMIN_APP_KEY_HEADER], 'secret-123');
 });
 
-test('tabPrefsLogic hides beranda by default, repairs order, and moves tabs cleanly', () => {
-  assert.deepEqual(DEFAULT_HIDDEN_TABS, ['beranda']);
+test('tabPrefsLogic hides orders and beranda by default, enables pesan, repairs order, and migrates v2 to v3', () => {
+  assert.deepEqual(DEFAULT_TAB_ORDER, ['index', 'pesan', 'rooms', 'keuangan', 'orders', 'beranda']);
+  assert.deepEqual(DEFAULT_HIDDEN_TABS, ['orders', 'beranda']);
   assert.deepEqual(normalizeTabOrder(['rooms', 'rooms', 'invalid', 'index']), [
     'rooms',
     'index',
-    'orders',
+    'pesan',
     'keuangan',
+    'orders',
     'beranda',
   ]);
   assert.deepEqual(moveTabInOrder(DEFAULT_TAB_ORDER, 0, 2), [
-    'orders',
+    'pesan',
     'rooms',
     'index',
     'keuangan',
+    'orders',
     'beranda',
   ]);
-  assert.equal(firstVisibleTab(['index'], ['rooms', 'orders', 'index', 'keuangan', 'beranda']), '/rooms');
-  assert.equal(normalizeHiddenTabs(['beranda', 'index', 'orders', 'rooms', 'keuangan']).includes('index'), false);
+  assert.equal(firstVisibleTab(['index'], ['rooms', 'pesan', 'index', 'keuangan', 'orders', 'beranda']), '/rooms');
+  assert.equal(normalizeHiddenTabs(['beranda', 'index', 'pesan', 'orders', 'rooms', 'keuangan']).includes('index'), false);
+
+  const migrated = migrateTabPrefsV2ToV3({
+    order: ['index', 'orders', 'rooms', 'keuangan', 'beranda'],
+    hidden: ['beranda'],
+  });
+  assert.deepEqual(migrated.order, ['index', 'pesan', 'rooms', 'keuangan', 'orders', 'beranda']);
+  assert.deepEqual(migrated.hidden, ['beranda', 'orders']);
 });
 
 test('tabTapTracker distinguishes single, double, and triple taps cleanly', () => {
@@ -357,6 +368,9 @@ test('v1.5.0 sync: shared WA templates, billing MGM deduction, unified WA screen
   assert.ok(tplSrc.includes('title="Salin"'));
   assert.ok(tplSrc.includes('title="Kirim Bot"'));
   assert.ok(tplSrc.includes('title="Kirim WA"'));
+  assert.ok(tplSrc.includes('height: 240'), 'Message field must use fixed height instead of minHeight');
+  assert.ok(!tplSrc.includes('minHeight: 200'), 'Message field must not use unbounded minHeight');
+  assert.ok(fs.existsSync(path.join(root, 'src/app/(tabs)/pesan.tsx')), 'Pesan WA bottom tab route must exist');
 
   const auditSrc = fs.readFileSync(path.join(root, 'src/app/audit-logs.tsx'), 'utf8');
   assert.ok(auditSrc.includes('const kind = match(ch) || match(src) ||'));

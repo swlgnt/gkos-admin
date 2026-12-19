@@ -44,6 +44,13 @@ const TAB_DEFS: Record<TabName, TabDef> = {
     ionDefault: 'today-outline',
     ionActive: 'today',
   },
+  pesan: {
+    name: 'pesan',
+    title: 'Pesan WA',
+    sf: { default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' },
+    ionDefault: 'logo-whatsapp',
+    ionActive: 'logo-whatsapp',
+  },
   orders: {
     name: 'orders',
     title: 'Pesanan',

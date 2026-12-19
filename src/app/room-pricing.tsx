@@ -673,7 +673,7 @@ export default function RoomPricingScreen() {
               value={flashDraft.body}
               onChangeText={(body) => patchFlash({ body })}
               multiline
-              style={{ minHeight: 96 }}
+              style={{ height: 104 }}
             />
             <Row style={{ gap: 8 }}>
               <View style={{ flex: 1 }}>

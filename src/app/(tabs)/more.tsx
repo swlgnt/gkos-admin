@@ -12,6 +12,9 @@ export default function More() {
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
   const activeSales = (account?.settings?.roomSales || []).filter((s) => s.enabled).length;
   const pendingMgm = (account?.mgmClaims || []).filter((c) => c.status === 'PENDING').length;
+  const pendingOrders = (account?.orders || []).filter(
+    (o) => o.status === 'WAITING_TRANSFER' || o.status === 'WAITING_VERIFICATION'
+  ).length;
 
   return (
     <Screen tabScreen tabName="more" title="Lainnya" onRefresh={() => refresh()}>
@@ -56,6 +59,14 @@ export default function More() {
       />
 
       <H2>Pengelolaan</H2>
+      <ListItem
+        icon="receipt-outline"
+        tone="amber"
+        title="Pesanan"
+        subtitle="Pesanan masuk & verifikasi bukti transfer."
+        right={pendingOrders ? <Badge text={`${pendingOrders} aktif`} tone="amber" /> : undefined}
+        onPress={() => router.push('/orders')}
+      />
       <ListItem
         icon="pricetag-outline"
         tone="amber"

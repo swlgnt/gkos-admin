@@ -567,10 +567,11 @@ export function Field({ label, style, ...rest }: TextInputProps & { label: strin
       <Label>{label}</Label>
       <TextInput
         placeholderTextColor="#94A39B"
+        scrollEnabled={rest.scrollEnabled ?? (rest.multiline ? true : undefined)}
         style={[
           s.input,
           { borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink },
-          rest.multiline && { minHeight: 100, textAlignVertical: 'top' },
+          rest.multiline && { height: 112, textAlignVertical: 'top' },
           style,
         ]}
         {...rest}

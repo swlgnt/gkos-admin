@@ -281,7 +281,7 @@ export default function MgmScreen() {
               value={cfg.mgmDescription}
               onChangeText={(mgmDescription) => setCfg((p) => ({ ...p, mgmDescription }))}
               multiline
-              style={{ minHeight: 96 }}
+              style={{ height: 104 }}
             />
             <Btn icon="save-outline" title="Simpan pengaturan MGM" onPress={handleSaveCfg} busy={busySave} />
           </Card>

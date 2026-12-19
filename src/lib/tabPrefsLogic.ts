@@ -1,18 +1,19 @@
 export const TAB_CHOICES = [
   { name: 'index', title: 'Hari ini', note: 'Yang perlu ditindaklanjuti', icon: 'today-outline' },
-  { name: 'orders', title: 'Pesanan', note: 'Pesanan dan bukti transfer', icon: 'receipt-outline' },
+  { name: 'pesan', title: 'Pesan WA', note: 'Template & pengumuman grup WA', icon: 'logo-whatsapp' },
   { name: 'rooms', title: 'Kamar', note: 'Peta, harga, dan daftar kamar', icon: 'bed-outline' },
   { name: 'keuangan', title: 'Keuangan', note: 'Ringkasan, grafik, transaksi, tunggakan', icon: 'wallet-outline' },
+  { name: 'orders', title: 'Pesanan', note: 'Pesanan dan bukti transfer', icon: 'receipt-outline' },
   { name: 'beranda', title: 'Beranda', note: 'Halaman depan web', icon: 'globe-outline' },
 ] as const;
 
 export type ConfigurableTabName = (typeof TAB_CHOICES)[number]['name'];
 export type TabName = ConfigurableTabName | 'more';
 
-export const DEFAULT_TAB_ORDER: ConfigurableTabName[] = ['index', 'orders', 'rooms', 'keuangan', 'beranda'];
+export const DEFAULT_TAB_ORDER: ConfigurableTabName[] = ['index', 'pesan', 'rooms', 'keuangan', 'orders', 'beranda'];
 
-/** "Beranda" web tab starts disabled by default on both Android and iOS. */
-export const DEFAULT_HIDDEN_TABS: ConfigurableTabName[] = ['beranda'];
+/** "Pesanan" and "Beranda" start disabled by default so "Pesan WA" replaces "Pesanan" on the tab bar. */
+export const DEFAULT_HIDDEN_TABS: ConfigurableTabName[] = ['orders', 'beranda'];
 
 const VALID_SET = new Set<string>(DEFAULT_TAB_ORDER);
 
@@ -88,4 +89,47 @@ export function firstVisibleTab(
   const first = ordered.find((name) => !hidden.includes(name));
   if (!first) return '/more';
   return first === 'index' ? '/' : `/${first}`;
+}
+
+/**
+ * One-time migration from v2 tab prefs (before "pesan" tab existed):
+ * swaps "pesan" into "orders"'s slot (keeping user order for other tabs),
+ * enables "pesan", and hides "orders" by default.
+ */
+export function migrateTabPrefsV2ToV3(
+  v2: { hidden?: unknown; order?: unknown } | null
+): { hidden: ConfigurableTabName[]; order: ConfigurableTabName[] } {
+  const rawOrder = Array.isArray(v2?.order) ? v2.order.filter((x): x is string => typeof x === 'string') : [];
+  const nextOrder: string[] = [];
+  if (rawOrder.length > 0) {
+    let insertedPesan = false;
+    for (const item of rawOrder) {
+      if (item === 'orders') {
+        if (!insertedPesan) {
+          nextOrder.push('pesan');
+          insertedPesan = true;
+        }
+      } else if (item !== 'pesan') {
+        nextOrder.push(item);
+      }
+    }
+    if (!insertedPesan) {
+      nextOrder.splice(1, 0, 'pesan');
+    }
+    const berandaIdx = nextOrder.indexOf('beranda');
+    if (berandaIdx >= 0) nextOrder.splice(berandaIdx, 0, 'orders');
+    else nextOrder.push('orders');
+  }
+
+  const rawHidden = Array.isArray(v2?.hidden)
+    ? v2.hidden.filter((x): x is string => typeof x === 'string' && x !== 'pesan')
+    : ['beranda'];
+  if (!rawHidden.includes('orders')) {
+    rawHidden.push('orders');
+  }
+
+  return {
+    order: normalizeTabOrder(rawOrder.length > 0 ? nextOrder : DEFAULT_TAB_ORDER),
+    hidden: normalizeHiddenTabs(rawHidden),
+  };
 }

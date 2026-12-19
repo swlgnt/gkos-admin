@@ -4,6 +4,7 @@ import {
   DEFAULT_HIDDEN_TABS,
   DEFAULT_TAB_ORDER,
   firstVisibleTab,
+  migrateTabPrefsV2ToV3,
   moveTabInOrder,
   normalizeHiddenTabs,
   normalizeTabOrder,
@@ -16,12 +17,14 @@ export {
   DEFAULT_HIDDEN_TABS,
   DEFAULT_TAB_ORDER,
   firstVisibleTab,
+  migrateTabPrefsV2ToV3,
   moveTabInOrder,
   TAB_CHOICES,
   type ConfigurableTabName,
   type TabName,
 };
 
+const KEY_V3 = 'gkos.tabs.prefs.v3';
 const KEY_V2 = 'gkos.tabs.prefs.v2';
 const LEGACY_KEY = 'gkos.tabs.hidden.v1';
 
@@ -47,7 +50,7 @@ async function persist(hidden: ConfigurableTabName[], order: ConfigurableTabName
   snapshot = { hidden, order, loaded: true };
   emit();
   try {
-    await AsyncStorage.setItem(KEY_V2, JSON.stringify({ hidden, order }));
+    await AsyncStorage.setItem(KEY_V3, JSON.stringify({ hidden, order }));
   } catch {
     // Kept in memory even if AsyncStorage fails
   }
@@ -55,9 +58,9 @@ async function persist(hidden: ConfigurableTabName[], order: ConfigurableTabName
 
 async function load() {
   try {
-    const rawV2 = await AsyncStorage.getItem(KEY_V2);
-    if (rawV2 !== null) {
-      const parsed = JSON.parse(rawV2) as { hidden?: unknown; order?: unknown } | null;
+    const rawV3 = await AsyncStorage.getItem(KEY_V3);
+    if (rawV3 !== null) {
+      const parsed = JSON.parse(rawV3) as { hidden?: unknown; order?: unknown } | null;
       const order = normalizeTabOrder(parsed?.order);
       const hidden = normalizeHiddenTabs(parsed?.hidden);
       snapshot = { hidden, order, loaded: true };
@@ -65,11 +68,24 @@ async function load() {
       return;
     }
 
+    const rawV2 = await AsyncStorage.getItem(KEY_V2);
+    if (rawV2 !== null) {
+      const parsed = JSON.parse(rawV2) as { hidden?: unknown; order?: unknown } | null;
+      const migrated = migrateTabPrefsV2ToV3(parsed);
+      snapshot = { hidden: migrated.hidden, order: migrated.order, loaded: true };
+      emit();
+      AsyncStorage.setItem(
+        KEY_V3,
+        JSON.stringify({ hidden: snapshot.hidden, order: snapshot.order })
+      ).catch(() => {});
+      return;
+    }
+
     const legacyRaw = await AsyncStorage.getItem(LEGACY_KEY);
     if (legacyRaw !== null) {
       const legacyArr = JSON.parse(legacyRaw) as unknown;
       const mergedHidden = Array.isArray(legacyArr)
-        ? normalizeHiddenTabs([...legacyArr, 'beranda'])
+        ? normalizeHiddenTabs([...legacyArr.filter((x) => x !== 'pesan'), 'orders', 'beranda'])
         : [...DEFAULT_HIDDEN_TABS];
       snapshot = {
         hidden: mergedHidden,
@@ -78,7 +94,7 @@ async function load() {
       };
       emit();
       AsyncStorage.setItem(
-        KEY_V2,
+        KEY_V3,
         JSON.stringify({ hidden: snapshot.hidden, order: snapshot.order })
       ).catch(() => {});
       return;
