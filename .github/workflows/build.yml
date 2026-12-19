@@ -132,16 +132,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         id: rel
         env:
           GH_TOKEN: ${{ github.token }}
@@ -164,10 +159,17 @@ jobs:
             lines.push(`APK Android dan IPA iOS (AltStore). Halaman unduh: ${url}`);
             fs.writeFileSync(process.env.RUNNER_TEMP + "/release-notes.md", lines.join("\n"));
           ' VER="$VERSION" BLD="$BUILD_NUMBER"
-          gh release create "$TAG" dist/GKostAdmin.apk dist/GKostAdmin.ipa \
-            --title "G Kost Admin ${VERSION} (build ${BUILD_NUMBER})" \
-            --notes-file "$RUNNER_TEMP/release-notes.md" \
-            --target "$GITHUB_SHA"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/GKostAdmin.apk dist/GKostAdmin.ipa --clobber
+            gh release edit "$TAG" \
+              --title "G Kost Admin ${VERSION} (build ${BUILD_NUMBER})" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" dist/GKostAdmin.apk dist/GKostAdmin.ipa \
+              --title "G Kost Admin ${VERSION} (build ${BUILD_NUMBER})" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              --target "$GITHUB_SHA"
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build AltStore source and download page
@@ -181,8 +183,20 @@ jobs:
           export IPA_SIZE=$(stat -c%s dist/GKostAdmin.ipa)
           export APK_SIZE=$(stat -c%s dist/GKostAdmin.apk)
           node scripts/make-site.mjs
+          ls -la site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
-      - id: deploy
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
         uses: actions/deploy-pages@v4
