@@ -327,7 +327,7 @@ test('formatAdminDeviceLabel and buildRpcHeaders include platform and device inf
       platform: 'ios',
       appVersion: '1.4.3',
     }),
-    'iPhone 15 Pro · iOS 26.2 · App v1.4.3'
+    'iPhone 15 Pro | iOS 26.2 | App v1.4.3'
   );
   assert.equal(
     formatAdminDeviceLabel({
@@ -338,15 +338,25 @@ test('formatAdminDeviceLabel and buildRpcHeaders include platform and device inf
       platform: 'android',
       appVersion: '1.4.3',
     }),
-    'Samsung SM-S918B · Android 15 · App v1.4.3'
+    'Samsung SM-S918B | Android 15 | App v1.4.3'
   );
   const headers = buildRpcHeaders('secret-key-123', {
     platform: 'ios',
-    device: 'iPhone 15 Pro · iOS 26.2 · App v1.4.3',
+    device: 'iPhone 15 Pro | iOS 26.2 | App v1.4.3',
   });
   assert.equal(headers[ADMIN_APP_KEY_HEADER], 'secret-key-123');
   assert.equal(headers[ADMIN_APP_PLATFORM_HEADER], 'ios');
-  assert.equal(headers[ADMIN_APP_DEVICE_HEADER], 'iPhone 15 Pro · iOS 26.2 · App v1.4.3');
+  assert.equal(headers[ADMIN_APP_DEVICE_HEADER], 'iPhone 15 Pro | iOS 26.2 | App v1.4.3');
+
+  // OkHttp on Android rejects non-ASCII characters (like U+00B7 middle dot or emojis) in headers.
+  const dirtyHeaders = buildRpcHeaders('key\u00B71', {
+    platform: 'android\u00B7',
+    device: 'Xiaomi \u00B7 Android 15 \uD83D\uDE80',
+  });
+  for (const val of Object.values(dirtyHeaders)) {
+    assert.match(val, /^[\x20-\x7E]*$/, `Header value must be strict printable US-ASCII: ${val}`);
+  }
+  assert.equal(dirtyHeaders[ADMIN_APP_DEVICE_HEADER], 'Xiaomi Android 15');
 });
 
 test('v1.5.0 sync: shared WA templates, billing MGM deduction, unified WA screen, and audit channel priority', () => {

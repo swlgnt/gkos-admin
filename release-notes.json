@@ -1,9 +1,8 @@
 {
-  "version": "1.5.1",
-  "headline": "Perbaikan tinggi kolom pesan WA dan tab bawah Pesan WA (menggantikan Pesanan)",
+  "version": "1.5.2",
+  "headline": "Perbaikan koneksi server di HP Android (header perangkat ASCII murni)",
   "items": [
-    "Memperbaiki bug kolom isi pesan multi-baris yang memanjang sendiri saat berpindah tab atau mengganti template pesan di iOS & Android dengan mengunci tinggi editor dan mengaktifkan scroll internal.",
-    "Menambahkan menu Pesan WA ke pilihan tab bawah dengan status default aktif (menggantikan Pesanan yang kini default nonaktif).",
-    "Menambahkan pintasan menu Pesanan beserta badge pesanan aktif di tab Lainnya (selain tetap muncul di tab Hari Ini dan bisa diaktifkan kembali kapan saja di Pengaturan aplikasi)."
+    "Memperbaiki error palsu 'Tidak ada koneksi internet atau server tidak bisa dihubungi' di perangkat Android yang disebabkan karakter pemisah non-ASCII pada header HTTP X-GKos-Device (ditolak oleh OkHttp).",
+    "Memastikan seluruh header HTTP aplikasi (X-GKos-App-Key, X-GKos-Platform, X-GKos-Device) selalu disaring ke karakter US-ASCII standar yang aman di Android maupun iOS."
   ]
 }

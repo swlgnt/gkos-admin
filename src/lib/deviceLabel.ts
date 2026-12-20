@@ -11,7 +11,7 @@ export interface AdminDeviceLabelInput {
 function cleanPart(raw: string | null | undefined, maxLen = 40): string {
   return String(raw || '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/[^\x20-\x7E\u00B7]/g, ' ')
+    .replace(/[^\x20-\x7E]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
@@ -49,5 +49,5 @@ export function formatAdminDeviceLabel(input: AdminDeviceLabelInput): string {
   const ver = cleanPart(input.appVersion, 16);
   const appPart = ver ? `App v${ver.replace(/^v/i, '')}` : '';
 
-  return [devicePart, osPart, appPart].filter(Boolean).join(' · ').slice(0, 120);
+  return [devicePart, osPart, appPart].filter(Boolean).join(' | ').slice(0, 120);
 }

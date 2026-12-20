@@ -15,12 +15,20 @@ export interface RpcDeviceMeta {
   device?: string;
 }
 
+/** Strips non-ASCII characters so Android OkHttp never rejects HTTP header values (e.g. 0xB7 middle dot). */
+export function sanitizeHeaderValue(raw: unknown): string {
+  return String(raw || '')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 let registeredDeviceMeta: RpcDeviceMeta = {};
 
 export function setRpcDeviceMeta(meta: RpcDeviceMeta): void {
   registeredDeviceMeta = {
-    platform: String(meta.platform || '').trim(),
-    device: String(meta.device || '').trim(),
+    platform: sanitizeHeaderValue(meta.platform),
+    device: sanitizeHeaderValue(meta.device),
   };
 }
 
@@ -35,15 +43,15 @@ export function buildRpcHeaders(
     Accept: 'application/json',
     'X-GKos-Client': 'admin-app',
   };
-  const cleanKey = String(appKey || '').trim();
+  const cleanKey = sanitizeHeaderValue(appKey);
   if (cleanKey) {
     headers[ADMIN_APP_KEY_HEADER] = cleanKey;
   }
-  const cleanPlatform = String(meta?.platform || '').trim();
+  const cleanPlatform = sanitizeHeaderValue(meta?.platform);
   if (cleanPlatform) {
     headers[ADMIN_APP_PLATFORM_HEADER] = cleanPlatform;
   }
-  const cleanDevice = String(meta?.device || '').trim();
+  const cleanDevice = sanitizeHeaderValue(meta?.device);
   if (cleanDevice) {
     headers[ADMIN_APP_DEVICE_HEADER] = cleanDevice;
   }
