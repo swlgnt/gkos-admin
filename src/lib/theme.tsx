@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { applyAppIcon, normalizeAppIconId, type AppIconId } from './appIcons';
 import {
   DEFAULT_APP_THEME,
   DEFAULT_CUSTOM_HEX,
@@ -18,11 +19,13 @@ interface ThemeCtxValue {
   palette: AppPaletteId;
   surface: AppSurfaceStyle;
   customHex: string;
+  appIcon: AppIconId;
   colors: AppPaletteColors;
   loaded: boolean;
   setPalette: (palette: AppPaletteId) => Promise<void>;
   setSurface: (surface: AppSurfaceStyle) => Promise<void>;
   setCustomHex: (hex: string) => Promise<void>;
+  setAppIcon: (iconId: AppIconId) => Promise<{ applied: boolean; reason?: string }>;
   resetTheme: () => Promise<void>;
 }
 
@@ -30,11 +33,13 @@ const ThemeCtx = createContext<ThemeCtxValue>({
   palette: DEFAULT_APP_THEME.palette,
   surface: DEFAULT_APP_THEME.surface,
   customHex: DEFAULT_CUSTOM_HEX,
+  appIcon: 'default',
   colors: getAppPalette(DEFAULT_APP_THEME.palette, DEFAULT_CUSTOM_HEX),
   loaded: true,
   setPalette: async () => {},
   setSurface: async () => {},
   setCustomHex: async () => {},
+  setAppIcon: async () => ({ applied: false }),
   resetTheme: async () => {},
 });
 
@@ -93,11 +98,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [persist, prefs]
   );
 
+  const setAppIcon = useCallback(
+    async (iconId: AppIconId) => {
+      const clean = normalizeAppIconId(iconId);
+      await persist({ ...prefs, appIcon: clean });
+      return applyAppIcon(clean);
+    },
+    [persist, prefs]
+  );
+
   const resetTheme = useCallback(async () => {
     await persist({ ...DEFAULT_APP_THEME });
   }, [persist]);
 
   const customHex = prefs.customHex || DEFAULT_CUSTOM_HEX;
+  const appIcon = normalizeAppIconId(prefs.appIcon);
   const colors = useMemo(() => getAppPalette(prefs.palette, customHex), [prefs.palette, customHex]);
 
   const value = useMemo<ThemeCtxValue>(
@@ -105,14 +120,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       palette: prefs.palette,
       surface: prefs.surface,
       customHex,
+      appIcon,
       colors,
       loaded,
       setPalette,
       setSurface,
       setCustomHex,
+      setAppIcon,
       resetTheme,
     }),
-    [prefs.palette, prefs.surface, customHex, colors, loaded, setPalette, setSurface, setCustomHex, resetTheme]
+    [prefs.palette, prefs.surface, customHex, appIcon, colors, loaded, setPalette, setSurface, setCustomHex, setAppIcon, resetTheme]
   );
 
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;

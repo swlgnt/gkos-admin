@@ -1,11 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ColorPicker } from '../components/ColorPicker';
 import { TabOrderEditor } from '../components/TabOrderEditor';
 import { Badge, Btn, Card, Chips, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../components/ui';
 import { API_BASE, backendIsOutdated } from '../lib/api';
+import {
+  APP_ICON_MODEL_FILTERS,
+  APP_ICON_PACK,
+  getAppIconSource,
+  type AppIconId,
+  type AppIconModel,
+} from '../lib/appIcons';
 import { DEFAULT_PREFS, getNotifyPrefs, runPulse, setNotifyPrefs, setupNotifications, type NotifyPrefs } from '../lib/notify';
 import { useApp } from '../lib/store';
 import { useAppTheme } from '../lib/theme';
@@ -16,12 +23,28 @@ import type { AdminDeviceRecord } from '../shared/types';
 
 export default function Settings() {
   const { account, email, adminName, call, act, logout, setPhase, toast, pulse } = useApp();
-  const { palette, surface, customHex, colors, setPalette, setSurface, setCustomHex } = useAppTheme();
+  const { palette, surface, customHex, appIcon, colors, setPalette, setSurface, setCustomHex, setAppIcon } = useAppTheme();
   const [prefs, setPrefs] = useState<NotifyPrefs>(DEFAULT_PREFS);
   const [devices, setDevices] = useState<AdminDeviceRecord[] | null>(null);
   const [busy, setBusy] = useState('');
   const [draggingControl, setDraggingControl] = useState(false);
   const [showCustomPicker, setShowCustomPicker] = useState(palette === 'custom');
+  const [iconFilter, setIconFilter] = useState<'all' | AppIconModel>('all');
+
+  const visibleIcons = iconFilter === 'all' ? APP_ICON_PACK : APP_ICON_PACK.filter((item) => item.model === iconFilter);
+
+  const chooseAppIcon = async (iconId: AppIconId, label: string) => {
+    const res = await setAppIcon(iconId);
+    if (res.applied) {
+      toast(
+        Platform.OS === 'android'
+          ? `Ikon "${label}" dipilih. Launcher Android memperbarui ikon dalam beberapa detik.`
+          : `Ikon aplikasi diubah ke "${label}".`
+      );
+      return;
+    }
+    toast(`Ikon "${label}" disimpan untuk tampilan dalam aplikasi.`);
+  };
 
   const loadDevices = useCallback(async () => {
     try {
@@ -188,6 +211,60 @@ export default function Settings() {
         ) : null}
       </Card>
 
+      <H2>Paket ikon aplikasi</H2>
+      <Card style={{ gap: 12 }}>
+        <P muted size={12}>
+          Pilih model &amp; warna ikon untuk layar utama HP serta layar kunci PIN.
+        </P>
+        <Chips<'all' | AppIconModel>
+          scroll
+          value={iconFilter}
+          onChange={setIconFilter}
+          options={APP_ICON_MODEL_FILTERS.map((f) => ({ value: f.id, label: f.label }))}
+        />
+        <View style={ss.iconGrid}>
+          {visibleIcons.map((item) => {
+            const active = item.id === appIcon;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => chooseAppIcon(item.id, item.label)}
+                style={({ pressed }) => [
+                  ss.iconCard,
+                  {
+                    backgroundColor: active ? colors.accentSoft : colors.soft,
+                    borderColor: active ? colors.accent : colors.line,
+                  },
+                  pressed && { transform: [{ scale: 0.97 }] },
+                ]}
+              >
+                <View style={ss.iconImgWrap}>
+                  <Image source={getAppIconSource(item.id)} style={ss.iconImg} />
+                  {active ? (
+                    <View style={[ss.iconCheck, { backgroundColor: colors.accent }]}>
+                      <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                    </View>
+                  ) : null}
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    numberOfLines={1}
+                    style={[ss.iconLabel, { color: active ? colors.accent : colors.ink }]}
+                  >
+                    {item.label}
+                  </Text>
+                  <Text numberOfLines={1} style={[ss.iconMeta, { color: colors.muted }]}>
+                    {item.modelLabel}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
       <H2>Tema web global</H2>
       <Card style={{ gap: 10 }}>
         <P muted size={13}>
@@ -292,4 +369,30 @@ const ss = StyleSheet.create({
   },
   dot: { width: 14, height: 14, borderRadius: 7 },
   swatchText: { fontSize: 13, fontWeight: '700' },
+  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  iconCard: {
+    width: '48.5%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 8,
+    borderRadius: 14,
+    borderWidth: 1.5,
+  },
+  iconImgWrap: { position: 'relative', width: 44, height: 44 },
+  iconImg: { width: 44, height: 44, borderRadius: 10 },
+  iconCheck: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  iconLabel: { fontSize: 12.5, fontWeight: '700' },
+  iconMeta: { fontSize: 11, fontWeight: '500' },
 });

@@ -8,26 +8,47 @@ import { billingOf, categoryBreakdown, financeMonths, monthLabel, monthlySeries,
 import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { useAppTheme } from '../lib/theme';
+import { getThemeChartColors, type AppPaletteColors, type ThemeChartColors } from '../lib/themePresets';
 import { fmtDate, formatRp, padRoom, todayWibIso } from '../shared/format';
 import type { FinanceRecord } from '../shared/types';
 
 type TxFilter = 'all' | 'in' | 'out' | 'other';
 const PAGE = 30;
 
-function txLook(f: FinanceRecord): { icon: IconName; tone: Tone5; sign: string; color: string } {
-  if (f.type === 'Pemasukan') return { icon: 'arrow-down', tone: 'green', sign: '+', color: C.accent2 };
-  if (f.type === 'Pengeluaran') return { icon: 'arrow-up', tone: 'amber', sign: '−', color: C.amber };
-  if (f.type === 'Pindah Buku') return { icon: 'swap-horizontal', tone: 'sky', sign: '', color: C.sky };
-  if (f.type === 'Modal') return { icon: 'add', tone: 'violet', sign: '+', color: C.violet };
-  return { icon: 'remove', tone: 'violet', sign: '−', color: C.violet };
+function txLook(
+  f: FinanceRecord,
+  colors: AppPaletteColors,
+  chart: ThemeChartColors
+): { icon: IconName; tone: Tone5; sign: string; color: string; bubbleBg?: string } {
+  if (f.type === 'Pemasukan') {
+    return { icon: 'arrow-down', tone: 'green', sign: '+', color: chart.income, bubbleBg: chart.incomeSoft };
+  }
+  if (f.type === 'Pengeluaran') {
+    return { icon: 'arrow-up', tone: 'amber', sign: '−', color: chart.expense, bubbleBg: chart.expenseSoft };
+  }
+  if (f.type === 'Pindah Buku') return { icon: 'swap-horizontal', tone: 'sky', sign: '', color: colors.sky };
+  if (f.type === 'Modal') return { icon: 'add', tone: 'violet', sign: '+', color: colors.violet };
+  return { icon: 'remove', tone: 'violet', sign: '−', color: colors.violet };
 }
 
-function CategoryBars({ title, rows, color }: { title: string; rows: { category: string; amount: number }[]; color: string }) {
+function CategoryBars({
+  title,
+  rows,
+  color,
+  trackColor,
+  titleColor,
+}: {
+  title: string;
+  rows: { category: string; amount: number }[];
+  color: string;
+  trackColor: string;
+  titleColor: string;
+}) {
   if (!rows.length) return null;
   const max = Math.max(...rows.map((r) => r.amount), 1);
   return (
     <View style={{ gap: 8 }}>
-      <Text style={ks.catTitle}>{title}</Text>
+      <Text style={[ks.catTitle, { color: titleColor }]}>{title}</Text>
       {rows.map((r) => (
         <View key={r.category} style={{ gap: 4 }}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -38,7 +59,7 @@ function CategoryBars({ title, rows, color }: { title: string; rows: { category:
               {formatRp(r.amount)}
             </P>
           </Row>
-          <View style={ks.track}>
+          <View style={[ks.track, { backgroundColor: trackColor }]}>
             <View style={[ks.fill, { width: `${Math.max(3, (r.amount / max) * 100)}%`, backgroundColor: color }]} />
           </View>
         </View>
@@ -56,6 +77,7 @@ export default function Finance({
 } = {}) {
   const { account, refresh } = useApp();
   const { colors } = useAppTheme();
+  const chart = getThemeChartColors(colors);
   const months = useMemo(() => financeMonths(account), [account]);
   const [period, setPeriod] = useState<string>(todayWibIso().slice(0, 7));
   const [txFilter, setTxFilter] = useState<TxFilter>('all');
@@ -109,24 +131,24 @@ export default function Finance({
       <Card>
         <Text style={[ks.periodTitle, { color: colors.muted }]}>{monthLabel(period)}</Text>
         <View style={ks.money}>
-          <View style={[ks.moneyBox, { backgroundColor: colors.accentSoft }]}>
+          <View style={[ks.moneyBox, { backgroundColor: chart.incomeSoft }]}>
             <Row>
-              <Ionicons name="arrow-down-circle" size={16} color={colors.accent2} />
+              <Ionicons name="arrow-down-circle" size={16} color={chart.income} />
               <Text style={[ks.moneyL, { color: colors.ink }]}>Pemasukan</Text>
             </Row>
-            <Text style={[ks.moneyN, { color: colors.accent }]}>{formatRp(sum.income)}</Text>
+            <Text style={[ks.moneyN, { color: chart.income }]}>{formatRp(sum.income)}</Text>
           </View>
-          <View style={[ks.moneyBox, { backgroundColor: colors.amberSoft }]}>
+          <View style={[ks.moneyBox, { backgroundColor: chart.expenseSoft }]}>
             <Row>
-              <Ionicons name="arrow-up-circle" size={16} color={colors.amber} />
+              <Ionicons name="arrow-up-circle" size={16} color={chart.expense} />
               <Text style={[ks.moneyL, { color: colors.ink }]}>Pengeluaran</Text>
             </Row>
-            <Text style={[ks.moneyN, { color: colors.amber }]}>{formatRp(sum.expense)}</Text>
+            <Text style={[ks.moneyN, { color: chart.expense }]}>{formatRp(sum.expense)}</Text>
           </View>
         </View>
         <View style={ks.netRow}>
           <Text style={[ks.netL, { color: colors.muted }]}>Selisih</Text>
-          <Text style={[ks.netN, { color: sum.net >= 0 ? colors.accent : colors.rose }]}>{formatRp(sum.net)}</Text>
+          <Text style={[ks.netN, { color: sum.net >= 0 ? chart.income : colors.rose }]}>{formatRp(sum.net)}</Text>
         </View>
       </Card>
 
@@ -141,8 +163,8 @@ export default function Finance({
       {catIn.length || catOut.length ? (
         <Card style={{ gap: 14 }}>
           <P bold>Per kategori</P>
-          <CategoryBars title="Pemasukan" rows={catIn} color={C.accent2} />
-          <CategoryBars title="Pengeluaran" rows={catOut} color="#E39B3B" />
+          <CategoryBars title="Pemasukan" rows={catIn} color={chart.income} trackColor={colors.soft} titleColor={colors.muted} />
+          <CategoryBars title="Pengeluaran" rows={catOut} color={chart.expense} trackColor={colors.soft} titleColor={colors.muted} />
         </Card>
       ) : null}
 
@@ -150,9 +172,9 @@ export default function Finance({
       {arrears.length ? (
         <Card style={{ gap: 0, paddingVertical: 6 }}>
           {arrears.map(({ r, rem }, i) => (
-            <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={({ pressed }) => [ks.line, i > 0 && ks.lineSep, pressed && { opacity: 0.7 }]}>
-              <View style={ks.roomChip}>
-                <Text style={ks.roomChipText}>{padRoom(r.number)}</Text>
+            <Pressable key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={({ pressed }) => [ks.line, i > 0 && [ks.lineSep, { borderTopColor: colors.line }], pressed && { opacity: 0.7 }]}>
+              <View style={[ks.roomChip, { backgroundColor: colors.roseSoft }]}>
+                <Text style={[ks.roomChipText, { color: colors.rose }]}>{padRoom(r.number)}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <P bold numberOfLines={1}>
@@ -162,17 +184,17 @@ export default function Finance({
                   {r.status}
                 </P>
               </View>
-              <P bold color={C.rose}>
+              <P bold color={colors.rose}>
                 {formatRp(rem)}
               </P>
-              <Ionicons name="chevron-forward" size={16} color={C.muted} />
+              <Ionicons name="chevron-forward" size={16} color={colors.muted} />
             </Pressable>
           ))}
-          <View style={[ks.line, ks.lineSep]}>
+          <View style={[ks.line, ks.lineSep, { borderTopColor: colors.line }]}>
             <P muted style={{ flex: 1 }}>
               Total {arrears.length} kamar
             </P>
-            <P bold color={C.rose}>
+            <P bold color={colors.rose}>
               {formatRp(sum.outstanding)}
             </P>
           </View>
@@ -216,7 +238,7 @@ export default function Finance({
       {txs.length ? (
         <Card style={{ gap: 0, paddingVertical: 6 }}>
           {txs.slice(0, limit).map((f, i) => {
-            const look = txLook(f);
+            const look = txLook(f, colors, chart);
             const meta = [fmtDate(f.date), f.room ? `Kamar ${padRoom(Number(f.room))}` : '', f.party, f.type === 'Pindah Buku' ? `${f.account} ke ${f.toAccount}` : f.account]
               .filter(Boolean)
               .join(' · ');
@@ -224,9 +246,15 @@ export default function Finance({
               <Pressable
                 key={f.id}
                 onPress={() => router.push({ pathname: '/finance-new', params: { id: f.id } })}
-                style={({ pressed }) => [ks.line, i > 0 && ks.lineSep, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [ks.line, i > 0 && [ks.lineSep, { borderTopColor: colors.line }], pressed && { opacity: 0.7 }]}
               >
-                <IconBubble name={look.icon} tone={look.tone} size={36} />
+                {look.bubbleBg ? (
+                  <View style={{ width: 36, height: 36, borderRadius: 14, backgroundColor: look.bubbleBg, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={look.icon} size={18} color={look.color} />
+                  </View>
+                ) : (
+                  <IconBubble name={look.icon} tone={look.tone} size={36} />
+                )}
                 <View style={{ flex: 1, gap: 1 }}>
                   <P bold numberOfLines={1}>
                     {f.category}
@@ -254,10 +282,10 @@ const ks = StyleSheet.create({
   money: { flexDirection: 'row', gap: 10 },
   moneyBox: { flex: 1, borderRadius: 14, padding: 12, gap: 6 },
   moneyL: { fontSize: 12, fontWeight: '700', color: C.ink },
-  moneyN: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
+  moneyN: { fontSize: 17, lineHeight: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
   netRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2 },
   netL: { fontSize: 14, color: C.muted, fontWeight: '600' },
-  netN: { fontSize: 18, lineHeight: 24, fontWeight: '800' },
+  netN: { fontSize: 18, lineHeight: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
   catTitle: { fontSize: 12, fontWeight: '800', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.5 },
   track: { height: 6, borderRadius: 3, backgroundColor: C.soft, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
@@ -265,5 +293,5 @@ const ks = StyleSheet.create({
   lineSep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
   roomChip: { width: 36, height: 36, borderRadius: 10, backgroundColor: C.roseSoft, alignItems: 'center', justifyContent: 'center' },
   roomChipText: { color: C.rose, fontWeight: '800', fontSize: 13, lineHeight: 16, includeFontPadding: false, textAlignVertical: 'center' },
-  amount: { fontSize: 14, lineHeight: 18, fontWeight: '800' },
+  amount: { fontSize: 14, lineHeight: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

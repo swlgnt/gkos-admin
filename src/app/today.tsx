@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GlassSurface } from '../components/glass';
 import { Badge, C, Card, H2, Hero, ListItem, P, Row, Screen, Tile, type IconName, type Tone5 } from '../components/ui';
 import { backendIsOutdated } from '../lib/api';
@@ -9,6 +9,7 @@ import { monthLabel, monthSummary, needsBilling, sortedRooms } from '../lib/deri
 import { useApp } from '../lib/store';
 import { resolveTabRoute, useTabPrefs, type TabName } from '../lib/tabPrefs';
 import { useAppTheme } from '../lib/theme';
+import { getThemeChartColors } from '../lib/themePresets';
 import { formatRp, todayWibIso } from '../shared/format';
 
 const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -46,9 +47,12 @@ export default function Today({
 } = {}) {
   const { account, refresh, lastSync, pulse, email, adminName, update } = useApp();
   const { colors } = useAppTheme();
+  const chart = getThemeChartColors(colors);
   const { hidden } = useTabPrefs();
+  const [finScope, setFinScope] = useState<'all' | 'month'>('all');
   const thisMonth = todayWibIso().slice(0, 7);
-  const sum = monthSummary(account, thisMonth);
+  const finPeriod = finScope === 'all' ? 'all' : thisMonth;
+  const sum = monthSummary(account, finPeriod);
 
   const orders = account?.orders || [];
   const rooms = sortedRooms(account);
@@ -60,7 +64,7 @@ export default function Today({
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
   const pendingMgm = (account?.mgmClaims || []).filter((c) => c.status === 'PENDING').length;
   const allClear = !waitingProof && !waitingTransfer && !billRooms && !planReq && !fbNew && !repairsOpen && !pendingMgm;
-  const hello = adminName ? adminName.split(' ')[0] : 'admin';
+  const hello = adminName ? adminName.split(' ')[0] : 'Admin';
 
   return (
     <Screen tabScreen={tabScreen} tabName={tabName} title={tabScreen ? 'Hari ini' : undefined} onRefresh={() => refresh()}>
@@ -68,7 +72,7 @@ export default function Today({
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text style={[hs.date, { color: colors.mint }]}>{todayLabel()}</Text>
-            <Text style={hs.hello}>Griya Kost Putri</Text>
+            <Text style={hs.hello} numberOfLines={1}>Halo, {hello}</Text>
           </View>
           <GlassSurface glassStyle="clear" tintColor="rgba(255,255,255,0.18)" style={hs.syncGlass} fallbackStyle={hs.syncFallback}>
             <View style={hs.liveDot} />
@@ -77,7 +81,7 @@ export default function Today({
             </Text>
           </GlassSurface>
         </Row>
-        <Text style={hs.email}>{hello} · {email}</Text>
+        <Text style={hs.email} numberOfLines={1}>Griya Kost Putri · {email}</Text>
         <View style={hs.stats}>
           <HeroStat n={sum.empty} label="Kosong" dot="#E5E7EB" />
           <HeroStat n={sum.booked} label="Dipesan" dot="#FBBF24" />
@@ -112,34 +116,53 @@ export default function Today({
 
       <H2
         action={
-          <Text style={[hs.link, { color: colors.accent2 }]} onPress={() => router.push(resolveTabRoute('keuangan', hidden) as never)}>
-            Buka Keuangan
-          </Text>
+          <View style={[hs.scopeWrap, { backgroundColor: colors.soft, borderColor: colors.line }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: finScope === 'all' }}
+              onPress={() => setFinScope('all')}
+              style={[hs.scopeBtn, finScope === 'all' && { backgroundColor: colors.accent }]}
+            >
+              <Text style={[hs.scopeText, { color: finScope === 'all' ? '#FFFFFF' : colors.muted }]}>Semua</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: finScope === 'month' }}
+              onPress={() => setFinScope('month')}
+              style={[hs.scopeBtn, finScope === 'month' && { backgroundColor: colors.accent }]}
+            >
+              <Text style={[hs.scopeText, { color: finScope === 'month' ? '#FFFFFF' : colors.muted }]}>Bulan ini</Text>
+            </Pressable>
+          </View>
         }
       >
-        Keuangan {monthLabel(thisMonth)}
+        {finScope === 'all' ? 'Keuangan · Semua' : `Keuangan ${monthLabel(thisMonth)}`}
       </H2>
       <Card onPress={() => router.push(resolveTabRoute('keuangan', hidden) as never)}>
         <View style={hs.money}>
-          <View style={[hs.moneyBox, { backgroundColor: colors.accentSoft }]}>
+          <View style={[hs.moneyBox, { backgroundColor: chart.incomeSoft }]}>
             <Row>
-              <Ionicons name="arrow-down-circle" size={16} color={colors.accent2} />
+              <Ionicons name="arrow-down-circle" size={16} color={chart.income} />
               <Text style={[hs.moneyL, { color: colors.ink }]}>Pemasukan</Text>
             </Row>
-            <Text style={[hs.moneyN, { color: colors.accent }]}>{formatRp(sum.income)}</Text>
+            <Text style={[hs.moneyN, { color: chart.income }]}>{formatRp(sum.income)}</Text>
           </View>
-          <View style={[hs.moneyBox, { backgroundColor: colors.amberSoft }]}>
+          <View style={[hs.moneyBox, { backgroundColor: chart.expenseSoft }]}>
             <Row>
-              <Ionicons name="arrow-up-circle" size={16} color={colors.amber} />
+              <Ionicons name="arrow-up-circle" size={16} color={chart.expense} />
               <Text style={[hs.moneyL, { color: colors.ink }]}>Pengeluaran</Text>
             </Row>
-            <Text style={[hs.moneyN, { color: colors.amber }]}>{formatRp(sum.expense)}</Text>
+            <Text style={[hs.moneyN, { color: chart.expense }]}>{formatRp(sum.expense)}</Text>
           </View>
         </View>
         <View style={hs.netRow}>
           <Text style={[hs.netL, { color: colors.muted }]}>Selisih</Text>
-          <Text style={[hs.netN, { color: sum.net >= 0 ? colors.accent : colors.rose }]}>{formatRp(sum.net)}</Text>
+          <Text style={[hs.netN, { color: sum.net >= 0 ? chart.income : colors.rose }]}>{formatRp(sum.net)}</Text>
         </View>
+        <Row style={{ justifyContent: 'flex-end', gap: 4, paddingTop: 2 }}>
+          <Text style={[hs.link, { color: colors.accent }]}>Buka Keuangan</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.accent} />
+        </Row>
       </Card>
 
       <Card>
@@ -186,6 +209,9 @@ const hs = StyleSheet.create({
   statDot: { width: 6, height: 6, borderRadius: 3 },
   statL: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '500' },
   link: { color: C.accent2, fontWeight: '600', fontSize: 13 },
+  scopeWrap: { flexDirection: 'row', alignItems: 'center', borderRadius: 999, padding: 2, borderWidth: 1, gap: 2 },
+  scopeBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  scopeText: { fontSize: 12, fontWeight: '700' },
   periodTitle: { fontSize: 12, fontWeight: '600', color: C.muted },
   money: { flexDirection: 'row', gap: 8 },
   moneyBox: { flex: 1, borderRadius: 12, padding: 12, gap: 4 },

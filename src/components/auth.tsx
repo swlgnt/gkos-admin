@@ -4,9 +4,10 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { rpc } from '../lib/api';
+import { getAppIconSource } from '../lib/appIcons';
 import { loginRejectionNotice, type LoginStatusReason } from '../lib/authNotice';
 import { setupNotifications } from '../lib/notify';
 import { MAX_PIN_FAILS, getPin, getPinFails, savePin, saveDevice, setPinFails } from '../lib/secure';
@@ -16,22 +17,19 @@ import { GlassSurface, supportsLiquidGlass } from './glass';
 import { Btn, C, cardDepthStyle, Field, H1, P } from './ui';
 
 function BrandIcon() {
-  const { colors } = useAppTheme();
+  const { colors, appIcon } = useAppTheme();
   return (
-    <LinearGradient
-      colors={colors.heroGrad}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
+    <View
       style={[
         a.logo,
         Platform.select({
-          ios: { shadowColor: colors.shadowColor, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
-          default: { elevation: 5 },
+          ios: { shadowColor: colors.shadowColor, shadowOpacity: 0.24, shadowRadius: 10, shadowOffset: { width: 0, height: 5 } },
+          default: { elevation: 4 },
         }),
       ]}
     >
-      <Ionicons name="home-outline" size={28} color="#FFFFFF" />
-    </LinearGradient>
+      <Image source={getAppIconSource(appIcon)} style={a.logoImg} />
+    </View>
   );
 }
 
@@ -439,7 +437,8 @@ const a = StyleSheet.create({
   safe: { flex: 1 },
   inner: { flex: 1, padding: 24, justifyContent: 'center', gap: 22 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'center' },
-  logo: { width: 52, height: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 52, height: 52, borderRadius: 14, overflow: 'hidden' },
+  logoImg: { width: 52, height: 52, borderRadius: 14 },
   brandText: { fontSize: 20, fontWeight: '800', color: C.accent },
   glassCard: { borderRadius: 24, padding: 20, width: '100%', maxWidth: 420, alignSelf: 'center', overflow: 'hidden' },
   glassCardFallback: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },

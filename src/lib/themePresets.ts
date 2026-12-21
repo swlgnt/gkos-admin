@@ -1,3 +1,5 @@
+import { normalizeAppIconId, type AppIconId } from './appIconCatalog';
+
 export type AppPaletteId =
   | 'emerald'
   | 'royal'
@@ -13,6 +15,14 @@ export interface AppThemePrefs {
   palette: AppPaletteId;
   surface: AppSurfaceStyle;
   customHex?: string;
+  appIcon?: AppIconId;
+}
+
+export interface ThemeChartColors {
+  income: string;
+  incomeSoft: string;
+  expense: string;
+  expenseSoft: string;
 }
 
 export interface AppPaletteColors {
@@ -307,12 +317,37 @@ export const APP_SURFACE_STYLES: { id: AppSurfaceStyle; label: string; note: str
   { id: 'clean', label: 'Datar Ringkas', note: 'Kartu datar minimalis dengan garis tipis.' },
 ];
 
+export function getThemeChartColors(colors: AppPaletteColors): ThemeChartColors {
+  const income = colors.accent;
+  const incomeSoft = colors.accentSoft;
+  const { h, s } = hexToHsl(colors.accent);
+  if (s < 12) {
+    return {
+      income,
+      incomeSoft,
+      expense: '#64748B',
+      expenseSoft: '#F1F5F9',
+    };
+  }
+  const shifted = (h + 42) % 360;
+  const expenseHue = shifted >= 45 && shifted <= 75 ? (h - 38 + 360) % 360 : shifted;
+  const expenseSat = Math.max(52, Math.min(82, s));
+  const softSat = Math.max(36, Math.min(70, s));
+  return {
+    income,
+    incomeSoft,
+    expense: hslToHex(expenseHue, expenseSat, 46),
+    expenseSoft: hslToHex(expenseHue, softSat, 93),
+  };
+}
+
 export const DEFAULT_CUSTOM_HEX = '#2563EB';
 
 export const DEFAULT_APP_THEME: AppThemePrefs = {
   palette: 'emerald',
   surface: 'soft3d',
   customHex: DEFAULT_CUSTOM_HEX,
+  appIcon: 'default',
 };
 
 export function getAppPalette(id?: string, customHex?: string): AppPaletteColors {
@@ -327,7 +362,7 @@ export function getAppPalette(id?: string, customHex?: string): AppPaletteColors
 
 export function normalizeAppTheme(raw: unknown): AppThemePrefs {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_APP_THEME };
-  const obj = raw as { palette?: unknown; surface?: unknown; customHex?: unknown };
+  const obj = raw as { palette?: unknown; surface?: unknown; customHex?: unknown; appIcon?: unknown };
   const customHex = normalizeHex(typeof obj.customHex === 'string' ? obj.customHex : '') || DEFAULT_CUSTOM_HEX;
   const palette: AppPaletteId =
     obj.palette === 'custom'
@@ -339,5 +374,6 @@ export function normalizeAppTheme(raw: unknown): AppThemePrefs {
     obj.surface === 'soft3d' || obj.surface === '3d' || obj.surface === 'glass' || obj.surface === 'clean'
       ? obj.surface
       : DEFAULT_APP_THEME.surface;
-  return { palette, surface, customHex };
+  const appIcon = normalizeAppIconId(obj.appIcon);
+  return { palette, surface, customHex, appIcon };
 }

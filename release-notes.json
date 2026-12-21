@@ -1,9 +1,10 @@
 {
-  "version": "1.6.1",
-  "headline": "Perbaikan navigasi semua menu saat tab bawah disembunyikan",
+  "version": "1.7.0",
+  "headline": "Mode baca Pesan WA, paket ikon aplikasi, sapaan admin, dan grafik keuangan sesuai tema",
   "items": [
-    "Memperbaiki bug saat tab bawah (Pesanan, Kamar, Keuangan, Hari ini, Pesan WA, atau Beranda) dimatikan sehingga halaman tetap bisa dibuka penuh dari menu Lainnya, pintasan Hari ini, maupun notifikasi.",
-    "Menambahkan halaman standalone bebas bentrok untuk Pesanan (/pesanan), Kamar (/kamar), Keuangan (/finance), dan Hari ini (/today) agar bekerja konsisten di iOS maupun Android.",
-    "Menambahkan akses langsung Hari ini dan Kamar di menu Lainnya agar tidak ada satu pun fitur yang tersembunyi ketika tab bawah dinonaktifkan."
+    "Pesan WA kini dibuka dalam mode baca yang bisa di-scroll tanpa memunculkan keyboard. Tambahkan tombol Edit / Selesai tepat di antara Reset dan Bersihkan untuk mengubah isi pesan.",
+    "Menambahkan Paket Ikon Aplikasi berisi 10 pilihan warna dan 4 model ikon (Klasik, Monogram G, Kunci, Perisai) di Pengaturan Aplikasi, lengkap pergantian ikon layar utama iOS dan Android serta pratinjau di layar kunci PIN.",
+    "Memunculkan kembali sapaan nama admin di kartu utama Hari ini (tanpa emoji), mengubah kartu Keuangan default ke mode Semua dengan tombol alih cepat Semua / Bulan ini.",
+    "Menyinkronkan warna grafik Keuangan, ringkasan Pemasukan/Pengeluaran, dan diagram Per Kategori dengan warna tema yang dipilih admin (termasuk warna bebas)."
   ]
 }

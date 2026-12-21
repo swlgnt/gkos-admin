@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["AppIconSwitcherModule"]
+  },
+  "android": {
+    "modules": ["id.gkost.appiconswitcher.AppIconSwitcherModule"]
+  }
+}

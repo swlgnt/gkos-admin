@@ -1,0 +1,7 @@
+{
+  "name": "app-icon-switcher",
+  "version": "1.0.0",
+  "description": "Local Expo module to switch iOS alternate app icons and Android activity-alias launcher icons.",
+  "main": "index.ts",
+  "private": true
+}

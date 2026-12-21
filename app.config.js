@@ -5,6 +5,6 @@ module.exports = ({ config }) => {
     ...config,
     ios: { ...config.ios, buildNumber: build ? String(build) : config.ios.buildNumber },
     android: { ...config.android, versionCode: build || config.android.versionCode },
-    plugins: [...(config.plugins || []), './plugins/withReleaseSigning'],
+    plugins: [...(config.plugins || []), './plugins/withReleaseSigning', './plugins/withAlternateAppIcons'],
   };
 };

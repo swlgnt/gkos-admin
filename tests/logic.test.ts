@@ -31,10 +31,16 @@ import {
 import { createTabTapTracker } from '../src/lib/tabTapTracker';
 import { isFromTenantApp, stripTenantAppTag, TENANT_APP_SOURCE_TAG } from '../src/lib/tenantSource';
 import {
+  ALTERNATE_ICON_IDS,
+  APP_ICON_PACK,
+  normalizeAppIconId,
+} from '../src/lib/appIconCatalog';
+import {
   APP_PALETTE_LIST,
   DEFAULT_APP_THEME,
   DEFAULT_CUSTOM_HEX,
   generatePaletteFromHex,
+  getThemeChartColors,
   hexToHsl,
   hslToHex,
   normalizeAppTheme,
@@ -252,6 +258,7 @@ test('themePresets defaults to emerald soft3d, validates all 6 palettes, and gen
     palette: 'emerald',
     surface: 'soft3d',
     customHex: DEFAULT_CUSTOM_HEX,
+    appIcon: 'default',
   });
   assert.equal(APP_PALETTE_LIST.length, 6);
   for (const p of APP_PALETTE_LIST) {
@@ -275,11 +282,13 @@ test('themePresets defaults to emerald soft3d, validates all 6 palettes, and gen
     palette: 'ocean',
     surface: 'glass',
     customHex: '#0EA5E9',
+    appIcon: 'default',
   });
-  assert.deepEqual(normalizeAppTheme({ palette: 'custom', surface: 'soft3d', customHex: '#e11d48' }), {
+  assert.deepEqual(normalizeAppTheme({ palette: 'custom', surface: 'soft3d', customHex: '#e11d48', appIcon: 'gold_shield' }), {
     palette: 'custom',
     surface: 'soft3d',
     customHex: '#E11D48',
+    appIcon: 'gold_shield',
   });
   assert.deepEqual(normalizeAppTheme({ palette: 'unknown', surface: 'flat' }), DEFAULT_APP_THEME);
 });
@@ -485,6 +494,76 @@ test('v1.6.1 hidden tabs remain reachable via standalone Stack routes', () => {
     'src/app/(tabs)/rooms.tsx',
     'src/app/(tabs)/keuangan.tsx',
     'src/app/(tabs)/more.tsx',
+    'release-notes.json',
+  ]) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(!content.includes('\u2014'), `Found forbidden em dash in ${rel}`);
+  }
+});
+
+test('v1.7.0 theme chart colors, icon pack, Pesan WA edit mode, and Hari ini scope toggle', () => {
+  const root = path.resolve(__dirname, '..');
+
+  // Theme chart colors are valid hex and clearly distinct for all presets + custom hues.
+  for (const palette of [...APP_PALETTE_LIST, generatePaletteFromHex('#F59E0B'), generatePaletteFromHex('#64748B')]) {
+    const chart = getThemeChartColors(palette);
+    assert.match(chart.income, /^#[0-9A-F]{6}$/);
+    assert.match(chart.incomeSoft, /^#[0-9A-F]{6}$/);
+    assert.match(chart.expense, /^#[0-9A-F]{6}$/);
+    assert.match(chart.expenseSoft, /^#[0-9A-F]{6}$/);
+    assert.notEqual(chart.income, chart.expense, `Chart colors must differ for ${palette.id}`);
+  }
+
+  // App icon pack has 10 icons and every alternate asset exists as a PNG and is registered in the config plugin.
+  assert.equal(APP_ICON_PACK.length, 10);
+  assert.equal(ALTERNATE_ICON_IDS.length, 9);
+  assert.equal(normalizeAppIconId('gold_shield'), 'gold_shield');
+  assert.equal(normalizeAppIconId('unknown_id'), 'default');
+
+  const pluginSrc = fs.readFileSync(path.join(root, 'plugins/withAlternateAppIcons.js'), 'utf8');
+  for (const id of ALTERNATE_ICON_IDS) {
+    const pngPath = path.join(root, 'assets/app-icons', `${id}.png`);
+    assert.ok(fs.existsSync(pngPath), `Missing generated icon asset: ${pngPath}`);
+    assert.ok(pluginSrc.includes(`'${id}'`), `Config plugin missing alternate icon ID: ${id}`);
+  }
+
+  // Pesan WA uses read-only ScrollView by default with Edit button between Reset and Bersihkan.
+  const tplSrc = fs.readFileSync(path.join(root, 'src/app/templates.tsx'), 'utf8');
+  assert.ok(tplSrc.includes('const [editing, setEditing] = useState(false);'));
+  assert.ok(tplSrc.includes('<ScrollView'));
+  assert.ok(tplSrc.includes('nestedScrollEnabled'));
+  const resetIdx = tplSrc.indexOf('title="Reset"');
+  const editIdx = tplSrc.indexOf("title={editing ? 'Selesai' : 'Edit'}");
+  const clearIdx = tplSrc.indexOf('title="Bersihkan"');
+  assert.ok(resetIdx > 0 && editIdx > resetIdx && clearIdx > editIdx, 'Edit button must be placed between Reset and Bersihkan');
+
+  // Hari ini restores admin greeting (without emoji) and defaults Keuangan card to 'all' with 'Bulan ini' toggle.
+  const todaySrc = fs.readFileSync(path.join(root, 'src/app/today.tsx'), 'utf8');
+  assert.ok(todaySrc.includes('Halo, {hello}'));
+  assert.ok(!todaySrc.includes('👋'));
+  assert.ok(todaySrc.includes("useState<'all' | 'month'>('all')"));
+  assert.ok(todaySrc.includes('Bulan ini'));
+
+  // Finance chart & category bars use getThemeChartColors.
+  const chartSrc = fs.readFileSync(path.join(root, 'src/components/FinanceChart.tsx'), 'utf8');
+  assert.ok(chartSrc.includes('getThemeChartColors'));
+  const financeSrc = fs.readFileSync(path.join(root, 'src/app/finance.tsx'), 'utf8');
+  assert.ok(financeSrc.includes('getThemeChartColors'));
+
+  // Zero em dashes in all new/modified v1.7.0 files.
+  for (const rel of [
+    'src/lib/appIconCatalog.ts',
+    'src/lib/appIcons.ts',
+    'src/lib/themePresets.ts',
+    'src/lib/theme.tsx',
+    'src/components/auth.tsx',
+    'src/components/FinanceChart.tsx',
+    'src/app/templates.tsx',
+    'src/app/today.tsx',
+    'src/app/finance.tsx',
+    'src/app/settings.tsx',
+    'plugins/withAlternateAppIcons.js',
+    'modules/app-icon-switcher/index.ts',
     'release-notes.json',
   ]) {
     const content = fs.readFileSync(path.join(root, rel), 'utf8');

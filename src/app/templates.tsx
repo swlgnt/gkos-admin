@@ -1,12 +1,13 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, Keyboard, Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { Badge, Btn, Card, Chips, Empty, Field, Label, P, Row, Screen, SwitchRow } from '../components/ui';
 import { docStateOf, sortedRooms } from '../lib/derive';
 import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { groupContext } from '../lib/templates';
+import { useAppTheme } from '../lib/theme';
 import { DEFAULT_MUDIK_TERMS, padRoom, waToNumberUrl } from '../shared/format';
 import {
   buildAdminTenantWaMessage,
@@ -45,6 +46,7 @@ export default function Templates({
   tabName?: TabName;
 }) {
   const { account, act, refresh, toast } = useApp();
+  const { colors } = useAppTheme();
   const settings = account?.settings || null;
   const ctx = useMemo(() => groupContext(account), [account]);
   const rooms = sortedRooms(account).filter((r) => r.status !== 'Kosong');
@@ -71,6 +73,7 @@ export default function Templates({
   const [includePdf, setIncludePdf] = useState(true);
   const [includeQris, setIncludeQris] = useState(Boolean(settings?.qris?.includeInWa ?? true));
   const [msg, setMsg] = useState('');
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const qrisConfigReady = Boolean(settings?.qris?.enabled && settings?.qris?.staticPayload?.trim());
@@ -118,9 +121,10 @@ export default function Templates({
     return '';
   }, [target, selectedGroupTpl, ctx, personalKind, room, roomTpl, lateFee, daily, settings, includePdf, order, umum]);
 
-  // Keep editable textarea synced when user changes template/target/room/order.
+  // Keep message synced and return to read-only preview when user changes template/target/room/order.
   useEffect(() => {
     setMsg(builtText);
+    setEditing(false);
   }, [builtText]);
 
   const phone =
@@ -395,27 +399,84 @@ export default function Templates({
       )}
 
       <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <P muted size={12}>Pratinjau &amp; edit sebelum dikirim</P>
+        <Badge text={editing ? 'Mode edit' : 'Mode baca'} tone={editing ? 'amber' : 'soft'} />
         <Badge text={`${msg.length} karakter`} tone="soft" />
       </Row>
-      <Field
-        label="Isi pesan (bisa diubah sebelum dikirim)"
-        value={msg}
-        onChangeText={setMsg}
-        multiline
-        scrollEnabled
-        placeholder="Pilih template atau tulis pesan sendiri..."
-        style={{ height: 240 }}
-      />
+      {editing ? (
+        <TextInput
+          value={msg}
+          onChangeText={setMsg}
+          multiline
+          scrollEnabled
+          autoFocus
+          placeholder="Pilih template atau tulis pesan sendiri..."
+          placeholderTextColor="#94A39B"
+          textAlignVertical="top"
+          style={{
+            height: 240,
+            borderRadius: 12,
+            borderWidth: 1.5,
+            borderColor: colors.accent,
+            backgroundColor: colors.surface,
+            padding: 14,
+            fontSize: 15,
+            lineHeight: 22,
+            color: colors.ink,
+          }}
+        />
+      ) : (
+        <View
+          style={{
+            height: 240,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: colors.line,
+            backgroundColor: colors.surface,
+            overflow: 'hidden',
+          }}
+        >
+          <ScrollView
+            nestedScrollEnabled
+            showsVerticalScrollIndicator
+            contentContainerStyle={{ padding: 14 }}
+          >
+            <Text
+              selectable
+              style={{
+                fontSize: 15,
+                lineHeight: 22,
+                color: msg ? colors.ink : '#94A39B',
+              }}
+            >
+              {msg || 'Pilih template atau tulis pesan sendiri...'}
+            </Text>
+          </ScrollView>
+        </View>
+      )}
       <Row style={{ gap: 8 }}>
         <Btn
           small
           tone="quiet"
           icon="refresh-outline"
-          title="Reset template"
+          title="Reset"
           style={{ flex: 1 }}
           disabled={!builtText}
-          onPress={() => setMsg(builtText)}
+          onPress={() => {
+            setMsg(builtText);
+            setEditing(false);
+            Keyboard.dismiss();
+          }}
+        />
+        <Btn
+          small
+          tone={editing ? 'primary' : 'quiet'}
+          icon={editing ? 'checkmark-outline' : 'create-outline'}
+          title={editing ? 'Selesai' : 'Edit'}
+          style={{ flex: 1 }}
+          onPress={() => {
+            if (editing) Keyboard.dismiss();
+            setEditing((v) => !v);
+          }}
         />
         <Btn
           small
@@ -424,7 +485,11 @@ export default function Templates({
           title="Bersihkan"
           style={{ flex: 1 }}
           disabled={!msg}
-          onPress={() => setMsg('')}
+          onPress={() => {
+            setMsg('');
+            setEditing(false);
+            Keyboard.dismiss();
+          }}
         />
       </Row>
 
