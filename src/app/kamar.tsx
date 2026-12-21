@@ -7,7 +7,7 @@ import { billingOf, graceLabel, needsBilling, sortedRooms } from '../lib/derive'
 import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { useAppTheme } from '../lib/theme';
-import { fmtDate, formatRp, padRoom } from '../shared/format';
+import { fmtDate, formatRp, padRoom, resolveDatePrecision } from '../shared/format';
 
 type Filter = 'all' | 'Kosong' | 'Dipesan' | 'Terisi' | 'tagih' | 'paket';
 
@@ -137,7 +137,7 @@ export default function Kamar({
               </Row>
               <P muted size={13} numberOfLines={1}>
                 {formatRp(r.price)}/bln
-                {r.status !== 'Kosong' ? ` · s.d. ${fmtDate(r.end, r.precision)}` : ''}
+                {r.status !== 'Kosong' ? ` · s.d. ${fmtDate(r.end, resolveDatePrecision(r.status))}` : ''}
               </P>
               {r.status !== 'Kosong' && b.remaining > 0 ? (
                 <P size={13} bold color={colors.rose}>

@@ -283,3 +283,15 @@ export function computeRoomDocState(
     graceDaysLeft,
   };
 }
+
+/** Shared rule matching web admin: unpaid balance, upcoming/grace/overdue window, or renewal window. */
+export function needsRoomBillingReminder(
+  r: RoomRecord,
+  leadDays = 10,
+  graceDays = 7,
+  todayOverride?: string
+): boolean {
+  if (r.status === 'Kosong') return false;
+  const ds = computeRoomDocState(r, leadDays, graceDays, todayOverride);
+  return ds.billing.remaining > 0 || ds.graceTier !== 'none' || ds.inRenewalWindow;
+}

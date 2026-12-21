@@ -1,9 +1,8 @@
 {
-  "version": "1.7.1",
-  "headline": "Perbaikan hitung ulang tanggal selesai periode sewa kamar",
+  "version": "1.7.2",
+  "headline": "Simbol ± hanya untuk kamar Dipesan dan sinkronisasi penuh Perlu Tindakan",
   "items": [
-    "Memperbaiki bug tanggal selesai sewa yang tidak ikut berubah saat admin mengganti tanggal masuk atau durasi bulan di form Ubah Data Kamar.",
-    "Menambahkan pratinjau otomatis tanggal selesai periode sewa, total tagihan, dan sisa tagihan secara langsung saat mengedit kamar.",
-    "Menyelaraskan perhitungan akhir bulan (misal 31 Jan + 1 bln = 28 Feb) serta sinkronisasi diskon promo/MGM di seluruh alur verifikasi pesanan dan perpanjangan."
+    "Menghilangkan simbol perkiraan (±) secara otomatis ketika kamar berubah status dari Dipesan menjadi Terisi (maupun Kosong), baik di daftar kamar, detail kamar, pratinjau edit, maupun template WA.",
+    "Menyelaraskan logika Perlu Tindakan dan filter Perlu ditagih / Ubah paket antara Web Admin dan Admin App Mobile agar jumlah kamar yang perlu diingatkan selalu identik."
   ]
 }

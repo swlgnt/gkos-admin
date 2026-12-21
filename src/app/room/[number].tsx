@@ -5,7 +5,7 @@ import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, Label, P, Row
 import { billingOf, docStateOf, graceLabel, sortedRooms, statusTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { calcBilling } from '../../shared/billing';
-import { addMonthsIso, fmtDate, formatRp, padRoom, todayWibIso, waToNumberUrl } from '../../shared/format';
+import { addMonthsIso, fmtDate, formatRp, padRoom, resolveDatePrecision, todayWibIso, waToNumberUrl } from '../../shared/format';
 import type { RoomRecord, RoomStatus } from '../../shared/types';
 import { buildAdminTenantWaMessage } from '../../shared/waTemplates';
 
@@ -76,7 +76,7 @@ export default function RoomDetail() {
         {r.sale ? <Badge text={`Promo aktif: ${r.sale.label || 'Sale'}`} tone="amber" /> : null}
         {r.status !== 'Kosong' ? (
           <>
-            <KeyVal k="Periode" v={`${fmtDate(r.start, r.precision)} s.d. ${fmtDate(r.end, r.precision)} (${r.months} bln)`} />
+            <KeyVal k="Periode" v={`${fmtDate(r.start, resolveDatePrecision(r.status))} s.d. ${fmtDate(r.end, resolveDatePrecision(r.status))} (${r.months} bln)`} />
             <KeyVal k="Total tagihan" v={formatRp(b.netTotal)} />
             <KeyVal k="Sudah dibayar" v={formatRp(b.paid)} />
             <KeyVal k="Sisa" v={formatRp(b.remaining)} />
@@ -232,6 +232,7 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
       financeMethod: 'Transfer',
       financeAccount: 'Bank BRI',
       status: f.status,
+      precision: resolveDatePrecision(f.status),
       name: f.name.trim(),
       phone: f.phone.trim(),
       email: f.email.trim().toLowerCase(),
@@ -275,7 +276,7 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
           <Card style={{ gap: 4 }}>
             <KeyVal
               k="Selesai (otomatis)"
-              v={previewEnd ? `${fmtDate(previewEnd, r.precision)} (${previewMonths} bln)` : '-'}
+              v={previewEnd ? `${fmtDate(previewEnd, resolveDatePrecision(f.status))} (${previewMonths} bln)` : '-'}
             />
             <KeyVal k="Total tagihan" v={formatRp(previewBill.netTotal)} />
             <KeyVal k="Sisa tagihan" v={`${formatRp(previewBill.remaining)} (${previewBill.paidStatus})`} />

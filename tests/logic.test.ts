@@ -589,3 +589,26 @@ test('v1.7.1 addMonthsIso clamps month-end dates and EditRoom previews/sends rec
   const rn = fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8');
   assert.ok(!rn.includes('\u2014'), 'release-notes.json must not contain em dashes');
 });
+
+test('v1.7.2 resolveDatePrecision only shows ± for Dipesan and derive.needsBilling delegates to shared helper', async () => {
+  const { resolveDatePrecision, fmtDate } = await import('../src/shared/format');
+  const { needsRoomBillingReminder } = await import('../src/shared/billing');
+
+  assert.equal(resolveDatePrecision('Dipesan'), 'Sekitar');
+  assert.equal(resolveDatePrecision('Terisi'), 'Pasti');
+  assert.equal(resolveDatePrecision('Kosong'), 'Pasti');
+  assert.ok(fmtDate('2027-01-01', resolveDatePrecision('Dipesan')).startsWith('±'));
+  assert.ok(!fmtDate('2027-01-01', resolveDatePrecision('Terisi')).includes('±'));
+
+  const paidSoon = room(2, { start: '2026-12-01', end: '2027-01-01', deposit: 700000 });
+  assert.equal(needsRoomBillingReminder(paidSoon, 10, 7, '2026-12-25'), true);
+  assert.equal(needsRoomBillingReminder(paidSoon, 10, 7, '2026-12-10'), false);
+  assert.equal(needsRoomBillingReminder({ ...paidSoon, willLeave: true }, 10, 7, '2026-12-25'), false);
+
+  const root = path.resolve(__dirname, '..');
+  assert.ok(fs.readFileSync(path.join(root, 'src/lib/derive.ts'), 'utf8').includes('needsRoomBillingReminder'));
+  assert.ok(fs.readFileSync(path.join(root, 'src/app/kamar.tsx'), 'utf8').includes('resolveDatePrecision'));
+  assert.ok(fs.readFileSync(path.join(root, 'src/app/room/[number].tsx'), 'utf8').includes('resolveDatePrecision'));
+  assert.ok(fs.readFileSync(path.join(root, 'src/shared/waTemplates.ts'), 'utf8').includes('resolveDatePrecision'));
+  assert.ok(!fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8').includes('\u2014'));
+});

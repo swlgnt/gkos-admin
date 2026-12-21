@@ -14,6 +14,7 @@ import {
   getPortalLinksText,
   normalizeWaPhone,
   padRoom,
+  resolveDatePrecision,
   todayWibIso,
 } from './format';
 import type {
@@ -113,7 +114,7 @@ export function buildAdminTenantWaMessage(
       `${sapa} 😊\n\n` +
       `Pembayaran sewa kamar Kakak di *${BRAND_FULL} (${BRAND_SHORT})* sudah kami terima dan berstatus *LUNAS*:\n` +
       `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
-      `• Periode sewa: ${fmtDate(r.start, r.precision)} s/d ${fmtDate(r.end, r.precision)} (${r.months} bulan)\n` +
+      `• Periode sewa: ${fmtDate(r.start, resolveDatePrecision(r.status))} s/d ${fmtDate(r.end, resolveDatePrecision(r.status))} (${r.months} bulan)\n` +
       (ds.billing.customDiscount > 0
         ? `• Diskon khusus: -${formatRp(ds.billing.customDiscount)}${ds.billing.customDiscountNote ? ` (${ds.billing.customDiscountNote})` : ''}\n`
         : '') +
@@ -140,7 +141,7 @@ export function buildAdminTenantWaMessage(
       `${sapa} 😊\n\n` +
       `Mengingatkan rincian *Tagihan / Pelunasan Sewa* Anda di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
       `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
-      `• Periode: ${fmtDate(r.start, r.precision)} s/d ${fmtDate(r.end, r.precision)} (${r.months} bulan)\n` +
+      `• Periode: ${fmtDate(r.start, resolveDatePrecision(r.status))} s/d ${fmtDate(r.end, resolveDatePrecision(r.status))} (${r.months} bulan)\n` +
       `• Total sewa: ${formatRp(ds.billing.netTotal)}\n` +
       `• Sudah dibayar: ${formatRp(ds.billing.paid)}\n` +
       `• *Sisa tagihan: ${formatRp(ds.billing.remaining)}*\n` +

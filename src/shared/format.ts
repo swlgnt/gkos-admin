@@ -141,6 +141,11 @@ export function formatRp(n: number | string | null | undefined): string {
   return moneyFmt.format(Math.round(Number(n) || 0));
 }
 
+/** Symbol "±" (Sekitar) applies only while a room is still booked (Dipesan); occupied or empty rooms always use exact dates (Pasti). */
+export function resolveDatePrecision(status?: string | null): DatePrecision {
+  return status === 'Dipesan' ? 'Sekitar' : 'Pasti';
+}
+
 export function fmtDate(s?: string | null, precision?: DatePrecision | string): string {
   if (!s) return '-';
   const monthOnly = s.length === 7;

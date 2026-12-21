@@ -1,4 +1,4 @@
-import { calcBilling, computeRoomDocState } from '../shared/billing';
+import { calcBilling, computeRoomDocState, needsRoomBillingReminder } from '../shared/billing';
 import { todayWibIso } from '../shared/format';
 import type { AccountPayload, FinanceRecord, OrderRecord, RoomRecord } from '../shared/types';
 
@@ -15,9 +15,8 @@ export function docStateOf(r: RoomRecord, acc: AccountPayload | null) {
 
 /** Rooms that need a bill or reminder: unpaid balance, or inside the renewal / grace window. */
 export function needsBilling(r: RoomRecord, acc: AccountPayload | null): boolean {
-  if (r.status === 'Kosong') return false;
-  const ds = docStateOf(r, acc);
-  return billingOf(r).remaining > 0 || ds.graceTier !== 'none' || ds.inRenewalWindow;
+  const s = acc?.settings || {};
+  return needsRoomBillingReminder(r, Number(s.renewalLeadDays || 10), Number(s.paymentGraceDays || 7));
 }
 
 export function graceLabel(r: RoomRecord, acc: AccountPayload | null): { text: string; tone: 'green' | 'amber' | 'rose' | 'soft' | 'sky' } | null {
