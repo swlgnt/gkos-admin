@@ -1,14 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Linking } from 'react-native';
-import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, P, Row, Screen, SwitchRow } from '../../components/ui';
-import { billingOf, docStateOf, graceLabel, statusTone } from '../../lib/derive';
+import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../../components/ui';
+import { billingOf, docStateOf, graceLabel, sortedRooms, statusTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
+import { calcBilling } from '../../shared/billing';
 import { fmtDate, formatRp, padRoom, todayWibIso, waToNumberUrl } from '../../shared/format';
 import type { RoomRecord, RoomStatus } from '../../shared/types';
 import { buildAdminTenantWaMessage } from '../../shared/waTemplates';
 
-type Mode = 'view' | 'edit' | 'checkout';
+type Mode = 'view' | 'edit' | 'transfer' | 'checkout';
 
 function num(v: string): number {
   return Math.max(0, Math.round(Number(String(v).replace(/[^\d]/g, '')) || 0));
@@ -39,6 +40,7 @@ export default function RoomDetail() {
   };
 
   if (mode === 'edit') return <EditRoom r={r} onDone={() => setMode('view')} />;
+  if (mode === 'transfer') return <TransferRoom r={r} onDone={() => setMode('view')} />;
   if (mode === 'checkout') return <Checkout r={r} onDone={() => setMode('view')} />;
 
   const b = billingOf(r);
@@ -182,6 +184,9 @@ export default function RoomDetail() {
         title="Atur harga & diskon kamar ini"
         onPress={() => router.push({ pathname: '/room-pricing', params: { tab: 'sale', room: String(r.number) } })}
       />
+      {r.status !== 'Kosong' ? (
+        <Btn tone="quiet" icon="swap-horizontal-outline" title="Pindah kamar" onPress={() => setMode('transfer')} />
+      ) : null}
       {r.status !== 'Kosong' ? <Btn tone="danger" icon="exit-outline" title="Penghuni keluar (kosongkan kamar)" onPress={() => setMode('checkout')} /> : null}
       <Btn tone="quiet" icon="construct-outline" title="Lapor perbaikan kamar ini" onPress={() => router.push({ pathname: '/repair/[id]', params: { id: 'baru', room: String(r.number) } })} />
     </Screen>
@@ -263,6 +268,115 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
       ) : null}
       <Field label="Harga per bulan (Rp)" value={f.price} onChangeText={(price) => set({ price })} keyboardType="number-pad" />
       <Btn title="Simpan" onPress={save} busy={busy} />
+      <Btn tone="quiet" title="Batal" onPress={onDone} />
+    </Screen>
+  );
+}
+
+function TransferRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
+  const { account, act } = useApp();
+  const emptyRooms = sortedRooms(account).filter((x) => x.status === 'Kosong' && x.number !== r.number);
+  const [targetNo, setTargetNo] = useState<string>(emptyRooms[0] ? String(emptyRooms[0].number) : '');
+  const [priceMode, setPriceMode] = useState<'target' | 'keep'>('target');
+  const [reason, setReason] = useState('');
+  const [sendWa, setSendWa] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const targetObj = emptyRooms.find((x) => String(x.number) === targetNo) || emptyRooms[0];
+  const nextPrice = targetObj
+    ? priceMode === 'keep'
+      ? r.price
+      : targetObj.price
+    : r.price;
+  const preview = calcBilling(
+    targetObj?.number || r.number,
+    nextPrice,
+    r.months || 1,
+    r.deposit || 0,
+    r.status,
+    r.customDiscount || 0,
+    r.customDiscountNote || ''
+  );
+
+  const submit = () => {
+    if (!targetObj) return;
+    Alert.alert(
+      'Konfirmasi pindah kamar?',
+      `${r.name || 'Penghuni'} (${r.status})\nKamar ${padRoom(r.number)} -> Kamar ${padRoom(targetObj.number)}\nTarif baru: ${formatRp(nextPrice)}/bln\nSisa tagihan: ${formatRp(preview.remaining)}`,
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Ya, pindahkan',
+          onPress: async () => {
+            setBusy(true);
+            const ok = await act(
+              `Berhasil pindah ke Kamar ${padRoom(targetObj.number)}.`,
+              'transferRoom',
+              r.number,
+              targetObj.number,
+              { priceMode, reason: reason.trim(), sendWa }
+            );
+            setBusy(false);
+            if (ok) {
+              router.replace(`/room/${targetObj.number}`);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  return (
+    <Screen>
+      <H1>Pindah kamar</H1>
+      <P muted>
+        Kamar {padRoom(r.number)} ({r.status}) · {r.name || r.email || 'Penghuni'}
+      </P>
+
+      {emptyRooms.length === 0 ? (
+        <Empty icon="bed-outline" text="Belum ada kamar berstatus Kosong untuk tujuan pindah." />
+      ) : (
+        <>
+          <Label>Pilih kamar tujuan (Kosong)</Label>
+          <Chips
+            scroll
+            value={String(targetObj?.number || '')}
+            onChange={setTargetNo}
+            options={emptyRooms.map((t) => ({
+              value: String(t.number),
+              label: `K${padRoom(t.number)} · ${t.number <= 7 ? 'AC' : 'Non-AC'} · ${formatRp(t.price)}`,
+            }))}
+          />
+
+          <Label>Penyesuaian tarif sewa</Label>
+          <Chips<'target' | 'keep'>
+            value={priceMode}
+            onChange={setPriceMode}
+            options={[
+              { value: 'target', label: `Tarif tujuan (${targetObj ? formatRp(targetObj.price) : '-'})` },
+              { value: 'keep', label: `Tarif lama (${formatRp(r.price)})` },
+            ]}
+          />
+
+          <Card>
+            <KeyVal k="Asal ke tujuan" v={`K${padRoom(r.number)} -> K${targetObj ? padRoom(targetObj.number) : '--'}`} />
+            <KeyVal k="Status" v={r.status} />
+            <KeyVal k="Tarif baru" v={`${formatRp(nextPrice)}/bln`} />
+            <KeyVal k={`Total tagihan (${r.months || 1} bln)`} v={formatRp(preview.netTotal)} />
+            <KeyVal k="Sudah dibayar / DP" v={formatRp(preview.paid)} />
+            <KeyVal k="Sisa tagihan" v={formatRp(preview.remaining)} strong />
+          </Card>
+
+          <Field
+            label="Catatan / alasan pindah (opsional)"
+            value={reason}
+            onChangeText={setReason}
+            placeholder="Contoh: Pindah ke kamar AC lantai 1"
+          />
+          <SwitchRow label="Kirim info pindah kamar via WA Bot" value={sendWa} onChange={setSendWa} />
+          <Btn icon="swap-horizontal-outline" title="Konfirmasi pindah kamar" onPress={submit} busy={busy} />
+        </>
+      )}
       <Btn tone="quiet" title="Batal" onPress={onDone} />
     </Screen>
   );

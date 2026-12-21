@@ -472,6 +472,7 @@ export const ALL_RPC_ACTIONS = [
   'checkMgmReferrer',
   'applyMgmClaim',
   'checkoutRoom',
+  'transferRoom',
   'toggleAutoBillingReminder',
   'previewAutoBillingReminders',
   'runAutoBillingRemindersNow',

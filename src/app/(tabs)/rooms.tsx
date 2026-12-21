@@ -57,6 +57,8 @@ export default function Rooms() {
             ? all.map((r) => (
                 <Pressable
                   key={r.number}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Kamar ${padRoom(r.number)}, ${r.status}`}
                   onPress={() => router.push(`/room/${r.number}`)}
                   style={({ pressed }) => [rs.cell, { width: cell, height: cell, backgroundColor: statusColor[r.status] || colors.muted }, pressed && { opacity: 0.8 }]}
                 >
@@ -154,8 +156,8 @@ export default function Rooms() {
 
 const rs = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
-  cell: { borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  cellText: { color: '#FFF', fontWeight: '800', fontSize: 13, lineHeight: 16, textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
+  cell: { borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  cellText: { color: '#FFF', fontWeight: '600', fontSize: 13, lineHeight: 16, textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center', fontVariant: ['tabular-nums'] },
   dot: { width: 10, height: 10, borderRadius: 3 },
   roomCard: {
     flexDirection: 'row',

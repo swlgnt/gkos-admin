@@ -60,16 +60,16 @@ export default function Today() {
         <Row style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Text style={[hs.date, { color: colors.mint }]}>{todayLabel()}</Text>
-            <Text style={hs.hello}>Halo, {hello} 👋</Text>
+            <Text style={hs.hello}>Griya Kost Putri</Text>
           </View>
-          <GlassSurface glassStyle="clear" tintColor="rgba(255,255,255,0.22)" style={hs.syncGlass} fallbackStyle={hs.syncFallback}>
-            <Ionicons name="cloud-done-outline" size={14} color={colors.mint} />
-            <Text style={[hs.syncText, { color: colors.mint }]}>
+          <GlassSurface glassStyle="clear" tintColor="rgba(255,255,255,0.18)" style={hs.syncGlass} fallbackStyle={hs.syncFallback}>
+            <View style={hs.liveDot} />
+            <Text style={[hs.syncText, { color: '#FFFFFF' }]}>
               {lastSync ? new Date(lastSync).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : 'memuat'}
             </Text>
           </GlassSurface>
         </Row>
-        <Text style={hs.email}>{email}</Text>
+        <Text style={hs.email}>{hello} · {email}</Text>
         <View style={hs.stats}>
           <HeroStat n={sum.empty} label="Kosong" dot="#E5E7EB" />
           <HeroStat n={sum.booked} label="Dipesan" dot="#FBBF24" />
@@ -164,29 +164,30 @@ export default function Today() {
 }
 
 const hs = StyleSheet.create({
-  date: { color: C.mint, fontSize: 13, fontWeight: '600' },
-  hello: { color: '#FFFFFF', fontSize: 24, lineHeight: 31, fontWeight: '800', marginTop: 2 },
-  email: { color: 'rgba(236,253,245,0.75)', fontSize: 12 },
-  syncGlass: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
-  syncFallback: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  syncText: { color: C.mint, fontSize: 12, fontWeight: '700' },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 6 },
-  stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
-  statN: { color: '#FFFFFF', fontSize: 28, lineHeight: 34, fontWeight: '800' },
+  date: { color: C.mint, fontSize: 12, fontWeight: '500' },
+  hello: { color: '#FFFFFF', fontSize: 22, lineHeight: 28, fontWeight: '700', marginTop: 2 },
+  email: { color: 'rgba(255,255,255,0.8)', fontSize: 12 },
+  syncGlass: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
+  syncFallback: { backgroundColor: 'rgba(255,255,255,0.16)' },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#6EE7B7' },
+  syncText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, gap: 4 },
+  statN: { color: '#FFFFFF', fontSize: 24, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statDot: { width: 8, height: 8, borderRadius: 4 },
-  statL: { color: C.mintSoft, fontSize: 13, fontWeight: '600' },
-  link: { color: C.accent2, fontWeight: '700', fontSize: 13 },
-  periodTitle: { fontSize: 13, fontWeight: '800', color: C.muted, textTransform: 'uppercase', letterSpacing: 0.6 },
-  money: { flexDirection: 'row', gap: 10 },
-  moneyBox: { flex: 1, borderRadius: 14, padding: 12, gap: 6 },
-  moneyL: { fontSize: 12, fontWeight: '700', color: C.ink },
-  moneyN: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
-  netRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2 },
-  netL: { fontSize: 14, color: C.muted, fontWeight: '600' },
-  netN: { fontSize: 18, lineHeight: 24, fontWeight: '800' },
-  sep: { height: 1, backgroundColor: C.line, marginVertical: 2 },
+  statDot: { width: 6, height: 6, borderRadius: 3 },
+  statL: { color: 'rgba(255,255,255,0.9)', fontSize: 12, fontWeight: '500' },
+  link: { color: C.accent2, fontWeight: '600', fontSize: 13 },
+  periodTitle: { fontSize: 12, fontWeight: '600', color: C.muted },
+  money: { flexDirection: 'row', gap: 8 },
+  moneyBox: { flex: 1, borderRadius: 12, padding: 12, gap: 4 },
+  moneyL: { fontSize: 12, fontWeight: '600', color: C.ink },
+  moneyN: { fontSize: 16, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  netRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 },
+  netL: { fontSize: 13, color: C.muted, fontWeight: '500' },
+  netN: { fontSize: 16, lineHeight: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  sep: { height: 1, backgroundColor: C.line, marginVertical: 4 },
   track: { height: 8, borderRadius: 4, backgroundColor: C.soft, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4, backgroundColor: C.accent2 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

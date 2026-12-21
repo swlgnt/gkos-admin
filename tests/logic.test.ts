@@ -406,3 +406,21 @@ test('v1.5.0 sync: shared WA templates, billing MGM deduction, unified WA screen
     assert.ok(!content.includes('\u2014'), `Found forbidden em dash in ${rel}`);
   }
 });
+
+test('v1.6.0 unslop polish and Pindah Kamar (transferRoom) support', () => {
+  const root = path.resolve(__dirname, '..');
+  const uiSrc = fs.readFileSync(path.join(root, 'src/components/ui.tsx'), 'utf8');
+  assert.ok(!uiSrc.includes('heroGlowTop'), 'Decorative heroGlowTop blob must be removed');
+  assert.ok(!uiSrc.includes('heroGlowBottom'), 'Decorative heroGlowBottom blob must be removed');
+  assert.ok(uiSrc.includes("fontVariant: ['tabular-nums']"), 'Numeric UI tokens must use tabular-nums');
+
+  const indexSrc = fs.readFileSync(path.join(root, 'src/app/(tabs)/index.tsx'), 'utf8');
+  assert.ok(!indexSrc.includes('👋'), 'Greeting headline emoji must be removed');
+
+  const roomSrc = fs.readFileSync(path.join(root, 'src/app/room/[number].tsx'), 'utf8');
+  assert.ok(roomSrc.includes("'transferRoom'"), 'RoomDetail must invoke transferRoom RPC');
+  assert.ok(roomSrc.includes('function TransferRoom'), 'RoomDetail must implement TransferRoom UI');
+
+  const sharedTypes = fs.readFileSync(path.join(root, 'src/shared/types.ts'), 'utf8');
+  assert.ok(sharedTypes.includes("'transferRoom'"), 'Synced shared/types.ts must include transferRoom');
+});

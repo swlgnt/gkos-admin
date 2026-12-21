@@ -31,8 +31,8 @@ export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const C = APP_PALETTES.emerald;
 
 export const shadow: ViewStyle = Platform.select({
-  ios: { shadowColor: '#059669', shadowOpacity: 0.14, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
-  default: { elevation: 4 },
+  ios: { shadowColor: '#0F172A', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } },
+  default: { elevation: 2 },
 }) as ViewStyle;
 
 export function cardDepthStyle(
@@ -43,69 +43,64 @@ export function cardDepthStyle(
   if (surface === 'soft3d') {
     return {
       backgroundColor: colors.surface,
-      borderRadius: 24,
-      borderWidth: 1.5,
-      borderColor: 'rgba(255,255,255,0.96)',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.line,
       ...Platform.select({
         ios: {
-          shadowColor: colors.shadowColor,
-          shadowOpacity: pressed ? 0.08 : 0.13,
-          shadowRadius: pressed ? 10 : 20,
-          shadowOffset: { width: 0, height: pressed ? 3 : 9 },
+          shadowColor: '#0F172A',
+          shadowOpacity: pressed ? 0.03 : 0.06,
+          shadowRadius: pressed ? 6 : 12,
+          shadowOffset: { width: 0, height: pressed ? 1 : 4 },
         },
-        default: { elevation: pressed ? 2 : 5 },
+        default: { elevation: pressed ? 1 : 2 },
       }),
-      ...(pressed ? { transform: [{ scale: 0.985 }] } : null),
+      ...(pressed ? { opacity: 0.94, transform: [{ scale: 0.988 }] } : null),
     };
   }
   if (surface === '3d') {
     return {
       backgroundColor: colors.surface,
-      borderRadius: 20,
-      borderWidth: 1.5,
+      borderRadius: 16,
+      borderWidth: 1,
       borderColor: colors.line,
-      borderTopColor: '#FFFFFF',
-      borderBottomWidth: pressed ? 2 : 4.5,
+      borderBottomWidth: 3,
       borderBottomColor: colors.bevel,
       ...Platform.select({
         ios: {
-          shadowColor: colors.shadowColor,
-          shadowOpacity: pressed ? 0.08 : 0.15,
-          shadowRadius: pressed ? 6 : 14,
-          shadowOffset: { width: 0, height: pressed ? 2 : 7 },
+          shadowColor: '#0F172A',
+          shadowOpacity: pressed ? 0.03 : 0.06,
+          shadowRadius: pressed ? 4 : 8,
+          shadowOffset: { width: 0, height: pressed ? 1 : 3 },
         },
-        default: { elevation: pressed ? 2 : 5 },
+        default: { elevation: pressed ? 1 : 2 },
       }),
-      ...(pressed ? { transform: [{ translateY: 2 }, { scale: 0.99 }] } : null),
+      ...(pressed ? { opacity: 0.92, transform: [{ scale: 0.988 }] } : null),
     };
   }
   if (surface === 'glass') {
     return {
-      backgroundColor: 'rgba(255,255,255,0.74)',
-      borderRadius: 22,
-      borderWidth: 1.2,
-      borderColor: 'rgba(255,255,255,0.92)',
+      backgroundColor: 'rgba(255,255,255,0.82)',
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.line,
       ...Platform.select({
         ios: {
-          shadowColor: colors.shadowColor,
-          shadowOpacity: 0.1,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 5 },
+          shadowColor: '#0F172A',
+          shadowOpacity: 0.05,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
         },
-        default: { elevation: 3 },
+        default: { elevation: 2 },
       }),
-      ...(pressed ? { opacity: 0.9, transform: [{ scale: 0.985 }] } : null),
+      ...(pressed ? { opacity: 0.9, transform: [{ scale: 0.988 }] } : null),
     };
   }
   return {
     backgroundColor: colors.surface,
-    borderRadius: 18,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
-      default: { elevation: 1 },
-    }),
     ...(pressed ? { opacity: 0.88 } : null),
   };
 }
@@ -233,7 +228,12 @@ export function Card({ children, style, onPress }: { children: React.ReactNode; 
 
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [s.card, cardDepthStyle(colors, surface, pressed), style]}>
+      <Pressable
+        accessibilityRole="button"
+        android_ripple={{ color: 'rgba(15,23,42,0.06)' }}
+        onPress={onPress}
+        style={({ pressed }) => [s.card, cardDepthStyle(colors, surface, pressed), style]}
+      >
         {children}
       </Pressable>
     );
@@ -250,28 +250,17 @@ export function Hero({ children, style }: { children: React.ReactNode; style?: V
       end={{ x: 1, y: 1 }}
       style={[
         s.hero,
-        surface === 'soft3d' && {
-          borderRadius: 28,
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.35)',
-          ...Platform.select({
-            ios: { shadowColor: colors.shadowColor, shadowOpacity: 0.28, shadowRadius: 20, shadowOffset: { width: 0, height: 10 } },
-            default: { elevation: 8 },
-          }),
-        },
         surface === '3d' && {
-          borderBottomWidth: 5,
+          borderBottomWidth: 3,
           borderBottomColor: colors.accentLip,
-          ...Platform.select({
-            ios: { shadowColor: colors.shadowColor, shadowOpacity: 0.25, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
-            default: { elevation: 7 },
-          }),
         },
+        ...Platform.select({
+          ios: [{ shadowColor: '#0F172A', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } }],
+          default: [{ elevation: 3 }],
+        }),
         style,
       ]}
     >
-      <View pointerEvents="none" style={s.heroGlowTop} />
-      <View pointerEvents="none" style={s.heroGlowBottom} />
       {children}
     </LinearGradient>
   );
@@ -369,14 +358,8 @@ export function IconBubble({ name, tone = 'green', size = 40 }: { name: IconName
           justifyContent: 'center',
         },
         (surface === '3d' || surface === 'soft3d') && {
-          borderWidth: 1.2,
-          borderColor: 'rgba(255,255,255,0.9)',
-          borderBottomWidth: surface === '3d' ? 2.5 : 1.2,
-          borderBottomColor: surface === '3d' ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.9)',
-          ...Platform.select({
-            ios: { shadowColor: fg, shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 3 } },
-            default: { elevation: 2 },
-          }),
+          borderWidth: 1,
+          borderColor: 'rgba(15,23,42,0.05)',
         },
       ]}
     >
@@ -412,6 +395,7 @@ export function Btn({
   return (
     <Pressable
       accessibilityRole="button"
+      android_ripple={{ color: tone === 'quiet' ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.18)' }}
       onPress={onPress}
       disabled={disabled || busy}
       style={({ pressed }) => [
@@ -422,35 +406,26 @@ export function Btn({
           borderColor: tone === 'quiet' ? colors.line : bg,
         },
         surface === 'soft3d' && {
-          borderRadius: small ? 14 : 18,
-          borderColor: tone === 'quiet' ? 'rgba(255,255,255,0.95)' : bg,
+          borderRadius: small ? 10 : 12,
+          borderColor: tone === 'quiet' ? colors.line : bg,
           ...Platform.select({
             ios: {
-              shadowColor: tone === 'quiet' ? colors.shadowColor : bg,
-              shadowOpacity: pressed ? 0.1 : tone === 'quiet' ? 0.1 : 0.26,
-              shadowRadius: pressed ? 6 : 14,
-              shadowOffset: { width: 0, height: pressed ? 2 : 6 },
+              shadowColor: '#0F172A',
+              shadowOpacity: pressed ? 0.04 : 0.08,
+              shadowRadius: pressed ? 4 : 8,
+              shadowOffset: { width: 0, height: pressed ? 1 : 3 },
             },
-            default: { elevation: pressed ? 1 : 4 },
+            default: { elevation: pressed ? 1 : 2 },
           }),
-          ...(pressed ? { transform: [{ scale: 0.98 }] } : null),
+          ...(pressed ? { opacity: 0.9, transform: [{ scale: 0.985 }] } : null),
         },
         surface === '3d' && {
-          borderBottomWidth: pressed ? 1.5 : 4,
+          borderBottomWidth: 3,
           borderBottomColor: lip,
-          ...Platform.select({
-            ios: {
-              shadowColor: tone === 'quiet' ? colors.shadowColor : bg,
-              shadowOpacity: pressed ? 0.08 : tone === 'quiet' ? 0.1 : 0.24,
-              shadowRadius: pressed ? 4 : 10,
-              shadowOffset: { width: 0, height: pressed ? 2 : 5 },
-            },
-            default: { elevation: pressed ? 1 : 4 },
-          }),
-          ...(pressed ? { transform: [{ translateY: 2 }] } : null),
+          ...(pressed ? { opacity: 0.9, transform: [{ scale: 0.985 }] } : null),
         },
-        surface !== '3d' && surface !== 'soft3d' && pressed && { opacity: 0.84 },
-        (disabled || busy) && { opacity: 0.5 },
+        surface !== '3d' && surface !== 'soft3d' && pressed && { opacity: 0.86 },
+        (disabled || busy) && { opacity: 0.45 },
         style,
       ]}
     >
@@ -473,7 +448,12 @@ export function Tile({ icon, title, tone = 'green', onPress, badge }: { icon: Ic
   const [softTint] = toneColors(colors, tone);
 
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [s.tilePress, pressed && (glass || surface === 'soft3d' ? { transform: [{ scale: 0.97 }] } : null)]}>
+    <Pressable
+      accessibilityRole="button"
+      android_ripple={{ color: 'rgba(15,23,42,0.06)' }}
+      onPress={onPress}
+      style={({ pressed }) => [s.tilePress, pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }]}
+    >
       {({ pressed }) => {
         const inner = (
           <>
@@ -753,57 +733,39 @@ export function ToastHost() {
 export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   iosHeaderWrap: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8, backgroundColor: C.bg },
-  iosHeaderTitle: { fontSize: 28, lineHeight: 34, fontWeight: '800', color: C.ink, letterSpacing: -0.4 },
+  iosHeaderTitle: { fontSize: 24, lineHeight: 32, fontWeight: '700', color: C.ink, letterSpacing: -0.3 },
   content: { padding: 16, gap: 12 },
   cardPressWrap: { width: '100%', alignSelf: 'stretch' },
-  card: { width: '100%', alignSelf: 'stretch', backgroundColor: C.surface, borderRadius: 22, borderWidth: 1, borderColor: C.line, padding: 14, gap: 8 },
+  card: { width: '100%', alignSelf: 'stretch', backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.line, padding: 16, gap: 10 },
   cardGlassSurface: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.82)', overflow: 'hidden' },
-  hero: { borderRadius: 26, padding: 18, gap: 10, overflow: 'hidden' },
-  heroGlowTop: {
-    position: 'absolute',
-    right: -28,
-    top: -32,
-    width: 130,
-    height: 130,
-    borderRadius: 65,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-  },
-  heroGlowBottom: {
-    position: 'absolute',
-    left: -34,
-    bottom: -44,
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-  },
-  h1: { fontSize: 24, lineHeight: 30, fontWeight: '800', color: C.ink },
-  h2row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
-  h2: { fontSize: 17, lineHeight: 22, fontWeight: '800', color: C.ink },
+  hero: { borderRadius: 20, padding: 16, gap: 12, overflow: 'hidden' },
+  h1: { fontSize: 22, lineHeight: 28, fontWeight: '700', color: C.ink },
+  h2row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
+  h2: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: C.ink },
   p: { fontSize: 14, color: C.ink, lineHeight: 20 },
-  label: { fontSize: 13, fontWeight: '700', color: C.ink },
-  btn: { minHeight: 48, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  btnSmall: { minHeight: 40, paddingHorizontal: 12, borderRadius: 13 },
+  label: { fontSize: 13, fontWeight: '600', color: C.ink },
+  btn: { minHeight: 48, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  btnSmall: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10 },
   btnInner: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  btnText: { fontSize: 15, fontWeight: '700' },
+  btnText: { fontSize: 15, fontWeight: '600' },
   tilePress: { flexBasis: '47%', flexGrow: 1, alignSelf: 'stretch' },
   tile: {
     width: '100%',
     flex: 1,
-    borderRadius: 22,
-    padding: 14,
-    gap: 10,
-    minHeight: 114,
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    minHeight: 104,
     justifyContent: 'center',
   },
   tileGlassSurface: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.82)', overflow: 'hidden' },
   tileSoftShadow: { overflow: 'hidden' },
   tileFallback: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  tileText: { fontSize: 14, fontWeight: '700', color: C.ink },
+  tileText: { fontSize: 14, fontWeight: '600', color: C.ink },
   tileBadge: {
     position: 'absolute',
-    top: 10,
-    right: 10,
+    top: 12,
+    right: 12,
     backgroundColor: C.rose,
     borderRadius: 999,
     minWidth: 22,
@@ -812,29 +774,29 @@ export const s = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  tileBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '800' },
+  tileBadgeText: { color: '#FFF', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   input: {
     minHeight: 48,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: C.line,
     backgroundColor: C.surface,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 16,
+    fontSize: 15,
     color: C.ink,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderRadius: 999, paddingHorizontal: 14, minHeight: 38, justifyContent: 'center', alignItems: 'center' },
+  chip: { borderRadius: 999, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', alignItems: 'center' },
   chipGlassSurface: { borderWidth: 1, overflow: 'hidden' },
   chipFallback: { borderWidth: 1, borderColor: C.line, backgroundColor: C.surface },
-  chipText: { fontSize: 13, fontWeight: '700', color: C.ink },
-  badge: { borderRadius: 999, paddingHorizontal: 10, minHeight: 24, minWidth: 26, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
-  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '800', textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center' },
+  chipText: { fontSize: 13, fontWeight: '600', color: C.ink },
+  badge: { borderRadius: 8, paddingHorizontal: 8, minHeight: 24, minWidth: 24, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600', textAlign: 'center', includeFontPadding: false, textAlignVertical: 'center', fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 4 },
   kvK: { fontSize: 13, color: C.muted, flexShrink: 0 },
-  kvV: { fontSize: 13, color: C.ink, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+  kvV: { fontSize: 13, color: C.ink, fontWeight: '600', flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
   swTrack: {
     width: 50,
     height: 30,
