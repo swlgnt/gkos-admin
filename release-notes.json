@@ -1,10 +1,9 @@
 {
-  "version": "1.7.0",
-  "headline": "Mode baca Pesan WA, paket ikon aplikasi, sapaan admin, dan grafik keuangan sesuai tema",
+  "version": "1.7.1",
+  "headline": "Perbaikan hitung ulang tanggal selesai periode sewa kamar",
   "items": [
-    "Pesan WA kini dibuka dalam mode baca yang bisa di-scroll tanpa memunculkan keyboard. Tambahkan tombol Edit / Selesai tepat di antara Reset dan Bersihkan untuk mengubah isi pesan.",
-    "Menambahkan Paket Ikon Aplikasi berisi 10 pilihan warna dan 4 model ikon (Klasik, Monogram G, Kunci, Perisai) di Pengaturan Aplikasi, lengkap pergantian ikon layar utama iOS dan Android serta pratinjau di layar kunci PIN.",
-    "Memunculkan kembali sapaan nama admin di kartu utama Hari ini (tanpa emoji), mengubah kartu Keuangan default ke mode Semua dengan tombol alih cepat Semua / Bulan ini.",
-    "Menyinkronkan warna grafik Keuangan, ringkasan Pemasukan/Pengeluaran, dan diagram Per Kategori dengan warna tema yang dipilih admin (termasuk warna bebas)."
+    "Memperbaiki bug tanggal selesai sewa yang tidak ikut berubah saat admin mengganti tanggal masuk atau durasi bulan di form Ubah Data Kamar.",
+    "Menambahkan pratinjau otomatis tanggal selesai periode sewa, total tagihan, dan sisa tagihan secara langsung saat mengedit kamar.",
+    "Menyelaraskan perhitungan akhir bulan (misal 31 Jan + 1 bln = 28 Feb) serta sinkronisasi diskon promo/MGM di seluruh alur verifikasi pesanan dan perpanjangan."
   ]
 }

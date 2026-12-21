@@ -186,8 +186,12 @@ export function addDaysIso(isoDate: string, days: number): string {
 export function addMonthsIso(isoDate: string, months: number): string {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate.slice(0, 10))) return '';
   const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1 + months, d));
-  return dt.toISOString().slice(0, 10);
+  const totalMonths = y * 12 + (m - 1) + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(d, lastDay);
+  return new Date(Date.UTC(targetYear, targetMonth, clampedDay)).toISOString().slice(0, 10);
 }
 
 export function diffIsoDays(fromIso: string, toIso: string): number | null {

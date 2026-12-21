@@ -570,3 +570,22 @@ test('v1.7.0 theme chart colors, icon pack, Pesan WA edit mode, and Hari ini sco
     assert.ok(!content.includes('\u2014'), `Found forbidden em dash in ${rel}`);
   }
 });
+
+test('v1.7.1 addMonthsIso clamps month-end dates and EditRoom previews/sends recalculated end date', async () => {
+  const { addMonthsIso } = await import('../src/shared/format');
+  assert.equal(addMonthsIso('2027-01-31', 1), '2027-02-28');
+  assert.equal(addMonthsIso('2028-01-31', 1), '2028-02-29');
+  assert.equal(addMonthsIso('2026-03-31', 1), '2026-04-30');
+  assert.equal(addMonthsIso('2027-01-01', 1), '2027-02-01');
+  assert.equal(addMonthsIso('2026-12-18', 1), '2027-01-18');
+
+  const root = path.resolve(__dirname, '..');
+  const roomSrc = fs.readFileSync(path.join(root, 'src/app/room/[number].tsx'), 'utf8');
+  assert.ok(roomSrc.includes('addMonthsIso(previewStart, previewMonths)'), 'EditRoom must live-recalculate end date');
+  assert.ok(roomSrc.includes('end: f.status === \'Kosong\' ? \'\' : previewEnd'), 'EditRoom must override stale end date on save');
+  assert.ok(roomSrc.includes('due: f.status === \'Kosong\' ? \'\' : previewEnd'), 'EditRoom must override stale due date on save');
+  assert.ok(roomSrc.includes('Selesai (otomatis)'), 'EditRoom must display automatic end date preview');
+
+  const rn = fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8');
+  assert.ok(!rn.includes('\u2014'), 'release-notes.json must not contain em dashes');
+});

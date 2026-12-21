@@ -5,7 +5,7 @@ import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, Label, P, Row
 import { billingOf, docStateOf, graceLabel, sortedRooms, statusTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { calcBilling } from '../../shared/billing';
-import { fmtDate, formatRp, padRoom, todayWibIso, waToNumberUrl } from '../../shared/format';
+import { addMonthsIso, fmtDate, formatRp, padRoom, todayWibIso, waToNumberUrl } from '../../shared/format';
 import type { RoomRecord, RoomStatus } from '../../shared/types';
 import { buildAdminTenantWaMessage } from '../../shared/waTemplates';
 
@@ -211,6 +211,18 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
     recordFinance: false,
   });
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  const previewMonths = Math.max(1, Math.min(24, num(f.months) || 1));
+  const previewStart = f.start.trim();
+  const previewEnd = previewStart ? addMonthsIso(previewStart, previewMonths) : '';
+  const previewBill = calcBilling(
+    r.number,
+    num(f.price),
+    previewMonths,
+    num(f.deposit),
+    f.status,
+    num(f.customDiscount),
+    f.customDiscountNote
+  );
 
   const save = async () => {
     setBusy(true);
@@ -223,8 +235,11 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
       name: f.name.trim(),
       phone: f.phone.trim(),
       email: f.email.trim().toLowerCase(),
-      start: f.start.trim(),
-      months: Math.max(1, num(f.months)),
+      start: previewStart,
+      months: previewMonths,
+      end: f.status === 'Kosong' ? '' : previewEnd,
+      due: f.status === 'Kosong' ? '' : previewEnd,
+      cycle: f.status === 'Kosong' ? 1 : previewMonths,
       price: num(f.price),
       deposit: num(f.deposit),
       customDiscount: num(f.customDiscount),
@@ -257,6 +272,14 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
           <Field label="Email" value={f.email} onChangeText={(email) => set({ email })} autoCapitalize="none" keyboardType="email-address" />
           <Field label="Tanggal masuk (YYYY-MM-DD)" value={f.start} onChangeText={(start) => set({ start })} />
           <Field label="Lama sewa (bulan)" value={f.months} onChangeText={(months) => set({ months })} keyboardType="number-pad" />
+          <Card style={{ gap: 4 }}>
+            <KeyVal
+              k="Selesai (otomatis)"
+              v={previewEnd ? `${fmtDate(previewEnd, r.precision)} (${previewMonths} bln)` : '-'}
+            />
+            <KeyVal k="Total tagihan" v={formatRp(previewBill.netTotal)} />
+            <KeyVal k="Sisa tagihan" v={`${formatRp(previewBill.remaining)} (${previewBill.paidStatus})`} />
+          </Card>
           <Field label="Sudah dibayar (Rp)" value={f.deposit} onChangeText={(deposit) => set({ deposit })} keyboardType="number-pad" />
           <Field label="Diskon khusus (Rp)" value={f.customDiscount} onChangeText={(customDiscount) => set({ customDiscount })} keyboardType="number-pad" />
           {num(f.customDiscount) > 0 ? (
