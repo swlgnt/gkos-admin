@@ -8,7 +8,11 @@ import {
   moveTabInOrder,
   normalizeHiddenTabs,
   normalizeTabOrder,
+  resolveDeepLinkRoute,
+  resolveTabRoute,
   TAB_CHOICES,
+  TAB_STANDALONE_ROUTES,
+  tabRouteOf,
   type ConfigurableTabName,
   type TabName,
 } from './tabPrefsLogic';
@@ -19,7 +23,11 @@ export {
   firstVisibleTab,
   migrateTabPrefsV2ToV3,
   moveTabInOrder,
+  resolveDeepLinkRoute,
+  resolveTabRoute,
   TAB_CHOICES,
+  TAB_STANDALONE_ROUTES,
+  tabRouteOf,
   type ConfigurableTabName,
   type TabName,
 };

@@ -12,11 +12,13 @@ import { setRpcDeviceMeta } from '../lib/api';
 import { formatAdminDeviceLabel } from '../lib/deviceLabel';
 import '../lib/notify'; // defines the background task at startup
 import { AppProvider, useApp } from '../lib/store';
+import { resolveDeepLinkRoute, useTabPrefs } from '../lib/tabPrefs';
 import { ThemeProvider, useAppTheme } from '../lib/theme';
 
 function Gate() {
   const { phase } = useApp();
   const { colors } = useAppTheme();
+  const { hidden } = useTabPrefs();
   const lastResponse = Notifications.useLastNotificationResponse();
 
   // Tapping a notification opens the order / feedback screen once the app is unlocked.
@@ -24,10 +26,10 @@ function Gate() {
     if (phase !== 'ready' || !lastResponse) return;
     const url = lastResponse.notification.request.content.data?.url;
     if (typeof url === 'string' && url.startsWith('/')) {
-      router.push(url as never);
+      router.push(resolveDeepLinkRoute(url, hidden) as never);
       Notifications.clearLastNotificationResponseAsync().catch(() => {});
     }
-  }, [phase, lastResponse]);
+  }, [phase, lastResponse, hidden]);
 
   if (phase === 'ready') return null;
   return (
@@ -74,6 +76,10 @@ function AppShell() {
             headerStyle: { backgroundColor: colors.bg },
           }}
         />
+        <Stack.Screen name="today" options={{ title: 'Hari ini' }} />
+        <Stack.Screen name="pesanan" options={{ title: 'Pesanan' }} />
+        <Stack.Screen name="kamar" options={{ title: 'Kamar' }} />
+        <Stack.Screen name="finance" options={{ title: 'Keuangan' }} />
         <Stack.Screen name="room-pricing" options={{ title: 'Harga & diskon kamar' }} />
         <Stack.Screen name="web-theme" options={{ title: 'Tema web global' }} />
         <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />

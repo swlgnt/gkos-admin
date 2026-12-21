@@ -15,6 +15,7 @@ export default function More() {
   const pendingOrders = (account?.orders || []).filter(
     (o) => o.status === 'WAITING_TRANSFER' || o.status === 'WAITING_VERIFICATION'
   ).length;
+  const emptyRooms = (account?.rooms || []).filter((r) => r.status === 'Kosong').length;
 
   return (
     <Screen tabScreen tabName="more" title="Lainnya" onRefresh={() => refresh()}>
@@ -60,12 +61,27 @@ export default function More() {
 
       <H2>Pengelolaan</H2>
       <ListItem
+        icon="today-outline"
+        tone="green"
+        title="Hari ini"
+        subtitle="Ringkasan harian, perlu tindakan, dan aksi cepat."
+        onPress={() => router.push('/today')}
+      />
+      <ListItem
+        icon="bed-outline"
+        tone="green"
+        title="Kamar"
+        subtitle="Peta 16 kamar, status penghuni, dan tagihan."
+        right={emptyRooms ? <Badge text={`${emptyRooms} kosong`} tone="soft" /> : undefined}
+        onPress={() => router.push('/kamar')}
+      />
+      <ListItem
         icon="receipt-outline"
         tone="amber"
         title="Pesanan"
         subtitle="Pesanan masuk & verifikasi bukti transfer."
         right={pendingOrders ? <Badge text={`${pendingOrders} aktif`} tone="amber" /> : undefined}
-        onPress={() => router.push('/orders')}
+        onPress={() => router.push('/pesanan')}
       />
       <ListItem
         icon="pricetag-outline"
@@ -83,7 +99,7 @@ export default function More() {
         right={pendingMgm ? <Badge text={`${pendingMgm} menunggu`} tone="amber" /> : undefined}
         onPress={() => router.push('/mgm')}
       />
-      <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/keuangan')} />
+      <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/finance')} />
       <ListItem icon="add-circle-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
       <ListItem
         icon="time-outline"

@@ -23,6 +23,10 @@ import {
   moveTabInOrder,
   normalizeHiddenTabs,
   normalizeTabOrder,
+  resolveDeepLinkRoute,
+  resolveTabRoute,
+  TAB_CHOICES,
+  TAB_STANDALONE_ROUTES,
 } from '../src/lib/tabPrefsLogic';
 import { createTabTapTracker } from '../src/lib/tabTapTracker';
 import { isFromTenantApp, stripTenantAppTag, TENANT_APP_SOURCE_TAG } from '../src/lib/tenantSource';
@@ -423,4 +427,67 @@ test('v1.6.0 unslop polish and Pindah Kamar (transferRoom) support', () => {
 
   const sharedTypes = fs.readFileSync(path.join(root, 'src/shared/types.ts'), 'utf8');
   assert.ok(sharedTypes.includes("'transferRoom'"), 'Synced shared/types.ts must include transferRoom');
+});
+
+test('v1.6.1 hidden tabs remain reachable via standalone Stack routes', () => {
+  const root = path.resolve(__dirname, '..');
+  const allHidden = DEFAULT_TAB_ORDER;
+
+  // Every configurable tab resolves to its tab route when visible and its standalone Stack route when hidden.
+  for (const choice of TAB_CHOICES) {
+    const visibleRoute = resolveTabRoute(choice.name, []);
+    assert.equal(visibleRoute, choice.name === 'index' ? '/' : `/${choice.name}`);
+    const hiddenRoute = resolveTabRoute(choice.name, allHidden);
+    assert.equal(hiddenRoute, TAB_STANDALONE_ROUTES[choice.name]);
+    assert.notEqual(hiddenRoute, visibleRoute, `Standalone route for ${choice.name} must differ from tab route`);
+
+    // Query strings are preserved in both modes (stripping extra leading ?).
+    assert.equal(resolveTabRoute(choice.name, allHidden, 'f=verif'), `${TAB_STANDALONE_ROUTES[choice.name]}?f=verif`);
+    assert.equal(resolveTabRoute(choice.name, [], '?f=tagih'), `${visibleRoute}?f=tagih`);
+
+    // Actual standalone screen file must exist outside (tabs)/.
+    const filePath = path.join(root, 'src/app', `${TAB_STANDALONE_ROUTES[choice.name].slice(1)}.tsx`);
+    assert.ok(fs.existsSync(filePath), `Missing standalone Stack screen: ${filePath}`);
+  }
+
+  // Deep links targeting hidden tabs rewrite to standalone routes; non-tab routes stay untouched.
+  assert.equal(resolveDeepLinkRoute('/orders?f=verif', ['orders']), '/pesanan?f=verif');
+  assert.equal(resolveDeepLinkRoute('/orders?f=verif', []), '/orders?f=verif');
+  assert.equal(resolveDeepLinkRoute('/rooms?f=tagih', ['rooms']), '/kamar?f=tagih');
+  assert.equal(resolveDeepLinkRoute('/keuangan', ['keuangan']), '/finance');
+  assert.equal(resolveDeepLinkRoute('/pesan?room=5', ['pesan']), '/templates?room=5');
+  assert.equal(resolveDeepLinkRoute('/beranda', ['beranda']), '/web');
+  assert.equal(resolveDeepLinkRoute('/', ['index']), '/today');
+  assert.equal(resolveDeepLinkRoute('/index', ['index']), '/today');
+  assert.equal(resolveDeepLinkRoute('/order/INV-123', allHidden), '/order/INV-123');
+  assert.equal(resolveDeepLinkRoute('/feedback', allHidden), '/feedback');
+
+  // Lainnya must never push raw (tabs)/ paths for configurable tabs.
+  const moreSrc = fs.readFileSync(path.join(root, 'src/app/(tabs)/more.tsx'), 'utf8');
+  for (const rawPath of ['/orders', '/rooms', '/keuangan', '/pesan', '/beranda']) {
+    assert.ok(!new RegExp(`router\\.push\\('${rawPath}(['"?])`).test(moreSrc), `more.tsx must not push hidden-capable tab path ${rawPath}`);
+  }
+  for (const safePath of ['/today', '/kamar', '/pesanan', '/finance', '/templates', '/web']) {
+    assert.ok(moreSrc.includes(`router.push('${safePath}')`), `more.tsx must expose standalone route ${safePath}`);
+  }
+
+  // Zero em dashes in files modified for v1.6.1.
+  for (const rel of [
+    'src/lib/tabPrefsLogic.ts',
+    'src/lib/tabPrefs.ts',
+    'src/app/_layout.tsx',
+    'src/app/today.tsx',
+    'src/app/pesanan.tsx',
+    'src/app/kamar.tsx',
+    'src/app/finance.tsx',
+    'src/app/(tabs)/index.tsx',
+    'src/app/(tabs)/orders.tsx',
+    'src/app/(tabs)/rooms.tsx',
+    'src/app/(tabs)/keuangan.tsx',
+    'src/app/(tabs)/more.tsx',
+    'release-notes.json',
+  ]) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(!content.includes('\u2014'), `Found forbidden em dash in ${rel}`);
+  }
 });

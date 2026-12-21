@@ -1,9 +1,9 @@
 {
-  "version": "1.6.0",
-  "headline": "Pemolesan visual tenang (unslop), angka tabular rapi, dan fitur Pindah Kamar",
+  "version": "1.6.1",
+  "headline": "Perbaikan navigasi semua menu saat tab bawah disembunyikan",
   "items": [
-    "Menambahkan fitur Pindah Kamar langsung dari Detail Kamar (berlaku untuk status Dipesan maupun Terisi) lengkap pilihan tarif tujuan/lama, pratinjau sisa tagihan otomatis, dan notifikasi WA Bot.",
-    "Menyegarkan tampilan seluruh aplikasi agar lebih tenang, rapi, dan mudah dipindai: latar netral lembut, bayangan netral halus, sudut komponen konsisten pada grid 4px, menghapus efek dekorasi berlebih di kartu utama, serta menyeragamkan seluruh angka KPI dengan tabular-nums.",
-    "Menghapus emoji sapaan pada kartu utama dan menggantinya dengan judul konteks Griya Kost Putri beserta indikator sinkronisasi live."
+    "Memperbaiki bug saat tab bawah (Pesanan, Kamar, Keuangan, Hari ini, Pesan WA, atau Beranda) dimatikan sehingga halaman tetap bisa dibuka penuh dari menu Lainnya, pintasan Hari ini, maupun notifikasi.",
+    "Menambahkan halaman standalone bebas bentrok untuk Pesanan (/pesanan), Kamar (/kamar), Keuangan (/finance), dan Hari ini (/today) agar bekerja konsisten di iOS maupun Android.",
+    "Menambahkan akses langsung Hari ini dan Kamar di menu Lainnya agar tidak ada satu pun fitur yang tersembunyi ketika tab bawah dinonaktifkan."
   ]
 }

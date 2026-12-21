@@ -81,6 +81,54 @@ export function moveTabInOrder(
   return next;
 }
 
+export const TAB_STANDALONE_ROUTES: Record<ConfigurableTabName, string> = {
+  index: '/today',
+  pesan: '/templates',
+  rooms: '/kamar',
+  keuangan: '/finance',
+  orders: '/pesanan',
+  beranda: '/web',
+};
+
+const TAB_PATH_ALIASES: Record<string, ConfigurableTabName> = {
+  '/': 'index',
+  '/index': 'index',
+  '/pesan': 'pesan',
+  '/rooms': 'rooms',
+  '/keuangan': 'keuangan',
+  '/orders': 'orders',
+  '/beranda': 'beranda',
+};
+
+export function tabRouteOf(tab: ConfigurableTabName): string {
+  return tab === 'index' ? '/' : `/${tab}`;
+}
+
+export function resolveTabRoute(
+  tab: ConfigurableTabName,
+  hidden: readonly ConfigurableTabName[],
+  query?: string
+): string {
+  const base = hidden.includes(tab) ? TAB_STANDALONE_ROUTES[tab] : tabRouteOf(tab);
+  const cleanQuery = query ? query.replace(/^\?+/, '').trim() : '';
+  return cleanQuery ? `${base}?${cleanQuery}` : base;
+}
+
+export function resolveDeepLinkRoute(
+  url: string,
+  hidden: readonly ConfigurableTabName[]
+): string {
+  const qIdx = url.indexOf('?');
+  const rawPath = qIdx >= 0 ? url.slice(0, qIdx) : url;
+  const query = qIdx >= 0 ? url.slice(qIdx + 1) : '';
+  const normalizedPath = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
+  const tab = TAB_PATH_ALIASES[normalizedPath];
+  if (tab && hidden.includes(tab)) {
+    return resolveTabRoute(tab, hidden, query);
+  }
+  return url;
+}
+
 export function firstVisibleTab(
   hidden: TabName[],
   order: ConfigurableTabName[] = DEFAULT_TAB_ORDER
@@ -88,7 +136,7 @@ export function firstVisibleTab(
   const ordered = normalizeTabOrder(order);
   const first = ordered.find((name) => !hidden.includes(name));
   if (!first) return '/more';
-  return first === 'index' ? '/' : `/${first}`;
+  return tabRouteOf(first);
 }
 
 /**
