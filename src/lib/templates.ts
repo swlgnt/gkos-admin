@@ -21,5 +21,6 @@ export function groupContext(acc: AccountPayload | null): GroupTemplateContext {
     orders: acc?.orders || [],
     finances: acc?.finances || [],
     users: acc?.users || [],
+    mgmClaims: acc?.mgmClaims || [],
   };
 }

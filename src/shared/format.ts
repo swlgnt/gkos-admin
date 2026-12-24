@@ -346,7 +346,7 @@ export const DEFAULT_WA_BUILTIN_COMMANDS: WaCustomCommand[] = [
     zone: 'all',
     reply:
       '{{pembuka}}\n\n📜 *Tata Tertib {{nama_kos}}*\n\n' +
-      '1. *Pembayaran Tepat Waktu:* Sesuai kesepakatan tanggal masuk atau maksimal 7 hari setelah menempati kamar.\n' +
+      '1. *Pembayaran Tepat Waktu:* Sesuai kesepakatan tanggal masuk atau maksimal {{batas_bayar_hari}} setelah menempati kamar. Mulai hari ke-8 dikenakan denda {{tarif_denda_lanjut}}/hari (lanjut sewa) atau {{tarif_denda_berhenti}}/hari (rencana berhenti).\n' +
       '2. *Gerbang & Keamanan:* Selalu kunci gerbang saat keluar/masuk (*pukul 21.00 WIB wajib dikunci*).\n' +
       '3. *1 Kamar 1 Penghuni:* Khusus putri; menginapkan tamu wajib izin pengelola.\n' +
       '4. *Tamu Lawan Jenis:* Hanya di ruang tamu/teras depan maksimal pukul 21.00 WIB.\n' +
@@ -362,6 +362,64 @@ export const DEFAULT_WA_BUILTIN_COMMANDS: WaCustomCommand[] = [
     description: 'Syarat & ketentuan meninggalkan kos saat mudik/liburan',
     zone: 'all',
     reply: '{{pembuka}}\n\n*{{judul_mudik}}*\n\n{{syarat_mudik}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-denda',
+    command: '/denda',
+    description: 'Info aturan denda & cek denda keterlambatan (/denda [no])',
+    zone: 'all',
+    reply:
+      '{{pembuka}}\n\n⏰ *Info Denda Keterlambatan {{nama_kos}}*\n' +
+      '• Masa tenggang gratis: *{{batas_bayar_hari}}* setelah tanggal habis masa sewa.\n' +
+      '• Mulai hari ke-8 (lanjut sewa): *{{tarif_denda_lanjut}}/hari*\n' +
+      '• Mulai hari ke-8 (rencana berhenti / overstay): *{{tarif_denda_berhenti}}/hari*\n\n' +
+      '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-mgm',
+    command: '/mgm',
+    description: 'Info program Member Get Member & bonus ajak teman',
+    zone: 'all',
+    reply:
+      '{{pembuka}}\n\n🎁 *Program Member Get Member (Ajak Teman)*\n' +
+      'Ajak teman putri mendaftar kamar di *{{nama_kos}}* lewat {{link_portal}} dan minta masukkan nomor WA aktif Kakak di kolom *Member Get Member*.\n' +
+      'Reward saat ini: *{{mgm_reward}}* (bisa pilih potongan sewa bulan depan atau token listrik PLN).\n\n' +
+      '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-qris',
+    command: '/qris',
+    description: 'Info pembayaran via QRIS DANA (nominal otomatis)',
+    zone: 'all',
+    reply:
+      '{{pembuka}}\n\n📲 *Pembayaran QRIS DANA {{nama_kos}}*\n' +
+      '• Merchant: *{{qris_merchant}}*\n' +
+      '• Bisa discan dari DANA, BCA, BRI, Mandiri, GoPay, OVO, dan ShopeePay dengan nominal otomatis sesuai tagihan.\n' +
+      '• {{data_live}}\n\n' +
+      '🌐 Portal penghuni: {{link_portal}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-promo',
+    command: '/promo',
+    description: 'Info diskon paket 3/6/12 bulan & promo sale aktif',
+    zone: 'all',
+    reply:
+      '{{pembuka}}\n\n🎉 *Info Promo {{nama_kos}}*\n\n' +
+      '{{promo_paket}}\n\n' +
+      '🔥 *Promo Sale Khusus Aktif:*\n{{promo_sale_aktif}}\n\n' +
+      '🌐 Cek kamar kosong: {{link_portal}}\n\n{{penutup}}',
     showInHelp: true,
     enabled: true,
     builtIn: true,
@@ -523,6 +581,16 @@ export const DEFAULT_WA_BUILTIN_COMMANDS: WaCustomCommand[] = [
     description: 'Catat pengeluaran (/keluar <nominal> <kategori> [catatan])',
     zone: 'admin',
     reply: '{{data_live}}\n\n{{penutup}}',
+    showInHelp: true,
+    enabled: true,
+    builtIn: true,
+  },
+  {
+    id: 'builtin-pengguna',
+    command: '/pengguna',
+    description: 'Rekap akun penghuni, WA-only & akses pasca keluar',
+    zone: 'admin',
+    reply: '{{pembuka}}\n\n{{data_live}}\n\n{{penutup}}',
     showInHelp: true,
     enabled: true,
     builtIn: true,

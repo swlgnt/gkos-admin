@@ -1,6 +1,14 @@
-import { calcBilling, computeRoomDocState, formatMgmRewardText } from './billing';
+import {
+  calcBilling,
+  calcLateFee,
+  computeRoomDocState,
+  DEFAULT_LATE_FEE_CONTINUE,
+  DEFAULT_LATE_FEE_LEAVE,
+  formatMgmRewardText,
+} from './billing';
 import {
   addDaysIso,
+  addMonthsIso,
   BRAND_FULL,
   BRAND_SHORT,
   DEFAULT_MUDIK_TERMS,
@@ -17,6 +25,7 @@ import {
   resolveDatePrecision,
   todayWibIso,
 } from './format';
+import { doesRoomBelongToUser, evaluatePostCheckoutWindow, isPlaceholderTenantEmail } from './tenantSync';
 import type {
   AdminSettings,
   FinanceRecord,
@@ -294,6 +303,7 @@ export interface GroupTemplateContext {
   orders?: OrderRecord[];
   finances?: FinanceRecord[];
   users?: UserRecord[];
+  mgmClaims?: MgmClaim[];
 }
 
 export interface GroupShortcutTemplate {
@@ -501,6 +511,60 @@ export const GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
       );
     },
   },
+  {
+    id: 'info_denda',
+    label: 'Info Aturan Denda Keterlambatan & Overstay',
+    zone: 'tenant',
+    build: ({ settings }) => {
+      const grace = Number(settings?.paymentGraceDays ?? 7);
+      const contRate = Number(settings?.lateFeeContinuePerDay ?? DEFAULT_LATE_FEE_CONTINUE);
+      const leaveRate = Number(settings?.lateFeeLeavePerDay ?? DEFAULT_LATE_FEE_LEAVE);
+      return appendWaBotFooter(
+        `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
+          `⏰ *PENGINGAT ATURAN DENDA KETERLAMBATAN & OVERSTAY*\n` +
+          `Sesuai tata tertib kost kita:\n` +
+          `• *Masa tenggang gratis:* ${grace} hari setelah tanggal habis masa sewa.\n` +
+          `• *Mulai hari ke-${grace + 1} (tetap lanjut sewa):* denda keterlambatan *${formatRp(contRate)}/hari*.\n` +
+          `• *Mulai hari ke-${grace + 1} (rencana berhenti / keluar):* biaya harian overstay *${formatRp(leaveRate)}/hari*.\n\n` +
+          `Mohon konfirmasi lebih awal jika ada kendala jadwal pembayaran atau rencana keluar ya Kak.` +
+          CLOSING,
+        settings?.whatsapp
+      );
+    },
+  },
+  {
+    id: 'info_login_wa',
+    label: 'Panduan Login Portal Penghuni (WA OTP & Email)',
+    zone: 'tenant',
+    build: ({ settings }) =>
+      appendWaBotFooter(
+        `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
+          `🔐 *PANDUAN LOGIN PORTAL KAMAR SAYA*\n` +
+          `Sekarang semua penghuni aktif maupun yang sudah memesan kamar dapat masuk ke portal tanpa harus punya email!\n\n` +
+          `1. Buka ${getPortalLinksText(settings?.portalVercelUrl)}\n` +
+          `2. Tekan tombol *Masuk* lalu masukkan *Nomor WhatsApp aktif* (yang terdaftar di data kamar) atau Email.\n` +
+          `3. Masukkan 6 digit *kode OTP* yang dikirim otomatis lewat Bot WA ini.\n\n` +
+          `Di menu *Kamar saya*, Kakak bisa cek jatuh tempo, cetak Invoice/Kuitansi PDF, ajukan ubah paket, hingga klaim bonus Member Get Member.` +
+          CLOSING,
+        settings?.whatsapp
+      ),
+  },
+  {
+    id: 'info_akses_keluar',
+    label: 'Info Akses Portal 1 Bulan Pasca Keluar Kos',
+    zone: 'tenant',
+    build: ({ settings }) =>
+      appendWaBotFooter(
+        `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
+          `ℹ️ *INFO AKSES PORTAL PASCA KELUAR KOS*\n` +
+          `Bagi Kakak yang nantinya sudah check-out / keluar dari ${BRAND_SHORT}:\n` +
+          `• Akun portal *Kamar saya* tetap dapat diakses maksimal *1 bulan* setelah tanggal keluar.\n` +
+          `• Gunakan kesempatan tersebut untuk mengunduh atau mencetak *riwayat kuitansi pembayaran* jika diperlukan.\n` +
+          `• Setelah 1 bulan, akun akan otomatis dinonaktifkan demi keamanan data.` +
+          CLOSING,
+        settings?.whatsapp
+      ),
+  },
 
   // ===== 6 GRUP ADMIN TEMPLATES WITH LIVE DATA (100% Parity with JavaScript.html) =====
   {
@@ -621,4 +685,180 @@ export const GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
       `• Checklist: Serah terima kunci kamar & gerbang, cek kondisi AC/kasur/lemari/kran, foto meteran/kondisi, serta update data kamar & Grup WA Penghuni.` +
       CLOSING,
   },
+  {
+    id: 'rekap_denda',
+    label: 'Rekap Kamar Kena Denda / Overstay (Live)',
+    zone: 'admin',
+    build: ({ rooms = [], settings }) => {
+      const graceDays = Number(settings?.paymentGraceDays ?? 7);
+      const continuePerDay = Number(settings?.lateFeeContinuePerDay ?? DEFAULT_LATE_FEE_CONTINUE);
+      const leavePerDay = Number(settings?.lateFeeLeavePerDay ?? DEFAULT_LATE_FEE_LEAVE);
+      const items = rooms
+        .filter((r) => r.status !== 'Kosong')
+        .map((r) => ({ r, lf: calcLateFee(r, { graceDays, continuePerDay, leavePerDay }) }))
+        .filter((x) => x.lf.amount > 0);
+      if (!items.length) {
+        return `✅ *REKAP DENDA / OVERSTAY ${BRAND_SHORT.toUpperCase()}*\n\nSaat ini tidak ada kamar yang melewati hari ke-${graceDays + 1} / terkena denda.` + CLOSING;
+      }
+      const total = items.reduce((s, x) => s + x.lf.amount, 0);
+      const lines = items.map(
+        ({ r, lf }) =>
+          `• *Kamar ${padRoom(r.number)}* (${r.name || '-'}) · ${r.willLeave ? 'Berhenti' : 'Lanjut'} · ${lf.chargeableDays} hr denda: *${formatRp(lf.amount)}*`
+      );
+      return (
+        `⏰ *REKAP KAMAR KENA DENDA / OVERSTAY (${items.length} kamar)*\n\n` +
+        `${lines.join('\n')}\n\n` +
+        `*Total Estimasi Denda: ${formatRp(total)}*` +
+        CLOSING
+      );
+    },
+  },
+  {
+    id: 'rekap_mgm',
+    label: 'Rekap Klaim MGM Menunggu (Live)',
+    zone: 'admin',
+    build: ({ mgmClaims = [] }) => {
+      const pending = mgmClaims.filter((c) => c.status === 'PENDING');
+      if (!pending.length) {
+        return `🎁 *REKAP KLAIM MGM ${BRAND_SHORT.toUpperCase()}*\n\nSaat ini tidak ada klaim Member Get Member yang menunggu proses.` + CLOSING;
+      }
+      const total = pending.reduce((s, c) => s + Number(c.rewardAmount || 0), 0);
+      const lines = pending.map(
+        (c) =>
+          `• *Kamar ${padRoom(c.referrerRoom)}* (${c.referrerName || '-'}) · Ajak K${padRoom(c.newRoom)} · *${formatRp(c.rewardAmount)}*${c.rewardChoice ? ` (${c.rewardChoice === 'electricity_token' ? 'Token Listrik' : 'Potongan Sewa'})` : ''}`
+      );
+      return (
+        `🎁 *REKAP KLAIM MGM MENUNGGU (${pending.length} klaim)*\n\n` +
+        `${lines.join('\n')}\n\n` +
+        `*Total Nilai Reward: ${formatRp(total)}*\n` +
+        `Proses melalui menu *Member Get Member* di panel Admin.` +
+        CLOSING
+      );
+    },
+  },
+  {
+    id: 'rekap_akun_keluar',
+    label: 'Rekap Akun Penghuni & Pasca Keluar (Live)',
+    zone: 'admin',
+    build: ({ rooms = [], users = [] }) => {
+      const activeUsers = users.filter((u) => u.status === 'Aktif');
+      const waOnly = activeUsers.filter((u) => u.waOnly || isPlaceholderTenantEmail(u.email));
+      const unsynced = rooms.filter(
+        (r) =>
+          r.status !== 'Kosong' &&
+          !users.some((u) => u.role !== 'admin' && doesRoomBelongToUser(r, u.email, u.phone))
+      );
+      const postOut = users
+        .map((u) => ({ u, pc: u.postCheckout || evaluatePostCheckoutWindow(u.notes) }))
+        .filter((x) => x.u.role !== 'admin' && x.pc && !x.pc.expired);
+      return (
+        `👥 *REKAP AKUN PENGHUNI ${BRAND_SHORT.toUpperCase()}*\n\n` +
+        `• Akun aktif: *${activeUsers.length}* (Login WA saja: *${waOnly.length}*)\n` +
+        `• Kamar aktif/dipesan belum tersinkron: *${unsynced.length}*${unsynced.length ? ` (${unsynced.map((r) => `K${padRoom(r.number)}`).join(', ')})` : ''}\n` +
+        `• Mantan penghuni (akses 1 bln): *${postOut.length}*` +
+        (postOut.length
+          ? `\n\n*Daftar Akses Pasca Keluar:*\n${postOut.map(({ u, pc }) => `• ${u.name || u.phone || u.email} (K${padRoom(pc!.roomNumber)}): sisa *${pc!.daysLeft} hr*`).join('\n')}`
+          : '') +
+        CLOSING
+      );
+    },
+  },
 ];
+
+// ===== PERSONAL ROOM WA BUILDERS FOR LATEST FEATURES =====
+
+export function buildLateFeeWaMessage(
+  r: RoomRecord,
+  tenantName: string,
+  settings?: AdminSettings | null,
+  lateFeeOverride?: LateFeeSummary | null
+): string {
+  const graceDays = Number(settings?.paymentGraceDays ?? 7);
+  const continuePerDay = Number(settings?.lateFeeContinuePerDay ?? DEFAULT_LATE_FEE_CONTINUE);
+  const leavePerDay = Number(settings?.lateFeeLeavePerDay ?? DEFAULT_LATE_FEE_LEAVE);
+  const lf = lateFeeOverride || calcLateFee(r, { graceDays, continuePerDay, leavePerDay });
+  const ds = computeRoomDocState(r, Number(settings?.renewalLeadDays || 10), graceDays);
+  const basePay = ds.isPaid ? ds.renewalBilling.netTotal : ds.billing.remaining;
+  const totalPay = (lf.isOverstayOnly ? 0 : basePay) + lf.amount;
+  const sapa = tenantName ? `Halo Kak ${tenantName}` : 'Halo Kak';
+  const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
+  const banks = buildBankListWaText(settings);
+  const fraud = buildAntiFraudWaNote(settings);
+  const body =
+    `${sapa} 😊\n\n` +
+    `Mengingatkan rincian *${lf.isOverstayOnly ? 'Biaya Overstay / Keluar' : 'Denda Keterlambatan Sewa'}* untuk *Kamar ${padRoom(r.number)}* (${BRAND_FULL}):\n` +
+    `• Habis masa sewa: ${fmtDate(r.end, 'Pasti')}\n` +
+    `• Lewat jatuh tempo: *${lf.daysLateTotal} hari* (bebas ${graceDays} hr, kena denda *${lf.chargeableDays} hr*)\n` +
+    `• Tarif denda (${r.willLeave ? 'berhenti' : 'lanjut sewa'}): ${formatRp(lf.dailyRate)}/hari\n` +
+    `• Nominal denda: *${formatRp(lf.amount)}*\n` +
+    (!lf.isOverstayOnly && basePay > 0 ? `• Tagihan sewa pokok: ${formatRp(basePay)}\n` : '') +
+    `• *Total yang harus dibayar: ${formatRp(totalPay)}*\n\n` +
+    `Rekening resmi transfer:\n${banks}\n\n${fraud}\n\n` +
+    `Setelah transfer, mohon kirim bukti bayar ke WA Admin di bawah atau unggah lewat menu *Kamar saya* di ${portal} ya Kak.` +
+    CLOSING;
+  return appendWaBotFooter(body, settings?.whatsapp);
+}
+
+export function buildRoomTransferWaMessage(
+  r: RoomRecord,
+  tenantName: string,
+  settings?: AdminSettings | null,
+  fromRoomNo?: number
+): string {
+  const sapa = tenantName ? `Halo Kak ${tenantName}` : 'Halo Kak';
+  const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
+  const b = calcBilling(r.number, r.price, r.months, r.deposit, r.status, r.customDiscount || 0, r.customDiscountNote || '');
+  const body =
+    `${sapa} 👋\n\n` +
+    `Data kamar Kakak di *${BRAND_FULL} (${BRAND_SHORT})* telah diperbarui:\n` +
+    `• Perpindahan: *${fromRoomNo ? `Kamar ${padRoom(fromRoomNo)} → ` : ''}Kamar ${padRoom(r.number)}*\n` +
+    `• Status: *${r.status}*\n` +
+    `• Tarif sewa: *${formatRp(r.price)}/bln*\n` +
+    `• Periode: ${fmtDate(r.start, resolveDatePrecision(r.status))} s/d ${fmtDate(r.end, resolveDatePrecision(r.status))}\n` +
+    `• Sudah dibayar: ${formatRp(b.paid)}\n` +
+    (b.remaining > 0 ? `• Sisa tagihan: *${formatRp(b.remaining)}*\n` : '• Status pembayaran: *Lunas*\n') +
+    `\nPortal penghuni: ${portal}` +
+    CLOSING;
+  return appendWaBotFooter(body, settings?.whatsapp);
+}
+
+export function buildPostCheckoutAccessWaMessage(
+  r: RoomRecord,
+  tenantName: string,
+  settings?: AdminSettings | null,
+  exitDateRaw?: string
+): string {
+  const exitDate = String(exitDateRaw || todayWibIso()).slice(0, 10);
+  const accessUntil = addMonthsIso(exitDate, 1);
+  const sapa = tenantName ? `Halo Kak ${tenantName}` : 'Halo Kak';
+  const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
+  const body =
+    `${sapa} 😊\n\n` +
+    `Terima kasih telah tinggal di *${BRAND_FULL} (${BRAND_SHORT})* (*Kamar ${padRoom(r.number)}*).\n\n` +
+    `Sebagai informasi:\n` +
+    `• Tanggal keluar: *${fmtDate(exitDate, 'Pasti')}*\n` +
+    `• Akun portal *Kamar saya* tetap aktif maksimal *1 bulan* hingga *${fmtDate(accessUntil, 'Pasti')}* agar Kakak masih bisa melihat & mencetak riwayat kuitansi pembayaran.\n` +
+    `• Setelah tanggal tersebut, akun akan otomatis dinonaktifkan.\n\n` +
+    `Portal: ${portal}\nSemoga sukses dan lancar selalu di tempat baru ya Kak!` +
+    CLOSING;
+  return appendWaBotFooter(body, settings?.whatsapp);
+}
+
+export function buildTenantLoginGuideWaMessage(
+  r: RoomRecord,
+  tenantName: string,
+  settings?: AdminSettings | null
+): string {
+  const sapa = tenantName ? `Halo Kak ${tenantName}` : 'Halo Kak';
+  const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
+  const identHint = r.phone ? `nomor WA *${r.phone}*` : r.email ? `email *${r.email}*` : 'nomor WA / email terdaftar';
+  const body =
+    `${sapa} 😊\n\n` +
+    `Akun penghuni Kakak untuk *Kamar ${padRoom(r.number)}* di *${BRAND_FULL} (${BRAND_SHORT})* sudah aktif di portal:\n\n` +
+    `1. Buka ${portal}\n` +
+    `2. Tekan *Masuk* lalu ketik ${identHint}\n` +
+    `3. Masukkan 6 digit *kode OTP* yang dikirim otomatis lewat WhatsApp ini.\n\n` +
+    `Melalui menu *Kamar saya*, Kakak bisa memantau masa sewa, cetak Invoice/Kuitansi PDF, bayar/perpanjang, dan klaim bonus Member Get Member.` +
+    CLOSING;
+  return appendWaBotFooter(body, settings?.whatsapp);
+}

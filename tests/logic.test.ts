@@ -687,3 +687,80 @@ test('v1.8.0 tenantSync helpers, calcLateFee rules (3A/4A), doc_tokens codec, an
   assert.ok(fs.readFileSync(path.join(root, 'src/app/room/[number].tsx'), 'utf8').includes('calcLateFee'));
   assert.ok(!fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8').includes('\u2014'));
 });
+
+test('v1.8.1 safe WA math parser (Rule 1A), renderWaTemplate, and new group/personal WA templates', async () => {
+  const { evaluateWaMathExpr, expandWaMathTags, renderWaTemplate } = await import('../src/shared/waTemplateMath');
+  const {
+    buildLateFeeWaMessage,
+    buildPostCheckoutAccessWaMessage,
+    buildRoomTransferWaMessage,
+    buildTenantLoginGuideWaMessage,
+    GROUP_SHORTCUT_TEMPLATES,
+  } = await import('../src/shared/waTemplates');
+
+  // Arithmetic precedence, multiplication alias, parentheses, unknown var fallback, max0
+  assert.equal(evaluateWaMathExpr('(tarif * 3) - 100000', { tarif: 700000 }).value, 2000000);
+  assert.equal(evaluateWaMathExpr('2 × 25000 + 50000', {}).value, 100000);
+  assert.equal(evaluateWaMathExpr('hari_telat - batas_bayar_hari', { hari_telat: 3, batas_bayar_hari: 7 }).value, -4);
+  assert.equal(evaluateWaMathExpr('max0(hari_telat - batas_bayar_hari)', { hari_telat: 3, batas_bayar_hari: 7 }).value, 0);
+  assert.equal(evaluateWaMathExpr('{{tarif}} * 2', { tarif: 450000 }).value, 900000);
+  assert.equal(evaluateWaMathExpr('tidak_ada + 5000', {}).value, 5000);
+  assert.equal(evaluateWaMathExpr('1 + * 2', {}).ok, false);
+
+  // Rule 1A: hitung_rp clamps negative to Rp 0; hitung preserves negative sign
+  const expanded = expandWaMathTags(
+    'Kurang={{hitung: hari_telat - batas_bayar_hari}} | Clamp={{hitung: max0(hari_telat - batas_bayar_hari)}} | RpNeg={{hitung_rp: 10000 - 50000}} | RpPos={{hitung_rp: sisa_tagihan + denda_nominal}}',
+    { hari_telat: 3, batas_bayar_hari: 7, sisa_tagihan: 500000, denda_nominal: 50000 }
+  );
+  assert.ok(expanded.includes('Kurang=-4'));
+  assert.ok(expanded.includes('Clamp=0'));
+  assert.ok(expanded.includes('RpNeg=Rp') && expanded.includes('0'));
+  assert.ok(expanded.includes('550.000'));
+
+  // renderWaTemplate with room + late fee + math
+  const lateRoom = room(2, { name: 'Aini', start: '2026-11-01', end: '2026-12-01', deposit: 0 });
+  const rendered = renderWaTemplate(
+    'Halo {{nama}} (K{{nomor_kamar}}) | Denda={{denda_nominal}} | Total={{hitung_rp: sisa_tagihan + denda_nominal}} | Telat={{hari_kena_denda}} | Merchant={{qris_merchant}}',
+    { paymentGraceDays: 7, lateFeeContinuePerDay: 25000, lateFeeLeavePerDay: 50000, qris: { enabled: true, staticPayload: '000201', merchantName: 'G Kost DANA', note: '', includeInPdf: true, includeInWa: true } },
+    { room: lateRoom, todayOverride: '2026-12-10' }
+  );
+  assert.ok(rendered.includes('Halo Aini (K02)'));
+  assert.ok(rendered.includes('50.000'));
+  assert.ok(rendered.includes('750.000'));
+  assert.ok(rendered.includes('Telat=2 hari'));
+  assert.ok(rendered.includes('Merchant=G Kost DANA'));
+
+  // 6 new group templates
+  const ids = new Set(GROUP_SHORTCUT_TEMPLATES.map((t) => t.id));
+  for (const id of ['info_denda', 'info_login_wa', 'info_akses_keluar', 'rekap_denda', 'rekap_mgm', 'rekap_akun_keluar']) {
+    assert.ok(ids.has(id), `GROUP_SHORTCUT_TEMPLATES missing ${id}`);
+  }
+  const rekapMgm = GROUP_SHORTCUT_TEMPLATES.find((t) => t.id === 'rekap_mgm')!;
+  const mgmOut = rekapMgm.build({
+    mgmClaims: [
+      {
+        id: 'MGM-1',
+        createdAt: '2026-12-20',
+        orderInvoiceId: 'INV-1',
+        newRoom: 5,
+        newTenantName: 'Budi',
+        referrerRoom: 2,
+        referrerName: 'Aini',
+        referrerPhone: '081234',
+        rewardAmount: 50000,
+        status: 'PENDING',
+      },
+    ],
+  });
+  assert.ok(mgmOut.includes('Kamar 02') && mgmOut.includes('50.000'));
+
+  // 4 new personal room WA builders
+  assert.ok(buildLateFeeWaMessage(lateRoom, 'Aini', { paymentGraceDays: 7 }).includes('Denda Keterlambatan'));
+  assert.ok(buildRoomTransferWaMessage(lateRoom, 'Aini', undefined, 1).includes('Kamar 01'));
+  assert.ok(buildPostCheckoutAccessWaMessage(lateRoom, 'Aini', undefined, '2026-12-01').includes('1 Jan 2027'));
+  assert.ok(buildTenantLoginGuideWaMessage(lateRoom, 'Aini').includes('kode OTP'));
+
+  const root = path.resolve(__dirname, '..');
+  assert.ok(!fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8').includes('\u2014'));
+  assert.ok(fs.readFileSync(path.join(root, 'src/app/templates.tsx'), 'utf8').includes('buildLateFeeWaMessage'));
+});

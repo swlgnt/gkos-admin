@@ -8,19 +8,33 @@ import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { groupContext } from '../lib/templates';
 import { useAppTheme } from '../lib/theme';
+import { calcLateFee } from '../shared/billing';
 import { DEFAULT_MUDIK_TERMS, padRoom, waToNumberUrl } from '../shared/format';
 import {
   buildAdminTenantWaMessage,
   buildAntiFraudWaNote,
   buildBankListWaText,
+  buildLateFeeWaMessage,
   buildOrderWaReminderMessage,
   buildPaymentPlanReminderMessage,
+  buildPostCheckoutAccessWaMessage,
+  buildRoomTransferWaMessage,
+  buildTenantLoginGuideWaMessage,
   GROUP_SHORTCUT_TEMPLATES,
 } from '../shared/waTemplates';
 
 type Target = 'tenant' | 'admin' | 'personal';
 type PersonalKind = 'kamar' | 'pesanan' | 'umum';
-type RoomTpl = 'auto' | 'invoice' | 'renewal' | 'receipt' | 'rencana';
+type RoomTpl =
+  | 'auto'
+  | 'invoice'
+  | 'renewal'
+  | 'receipt'
+  | 'rencana'
+  | 'denda'
+  | 'pindah'
+  | 'pasca_keluar'
+  | 'login_portal';
 type UmumTpl = 'rekening' | 'penipuan' | 'mudik';
 
 const ROOM_TPLS: { value: RoomTpl; label: string }[] = [
@@ -29,6 +43,10 @@ const ROOM_TPLS: { value: RoomTpl; label: string }[] = [
   { value: 'renewal', label: 'Perpanjangan' },
   { value: 'receipt', label: 'Kuitansi lunas' },
   { value: 'rencana', label: 'Rencana bayar & tata tertib' },
+  { value: 'denda', label: 'Tagihan denda / overstay' },
+  { value: 'pindah', label: 'Konfirmasi pindah kamar' },
+  { value: 'pasca_keluar', label: 'Keluar kos & akses 1 bulan' },
+  { value: 'login_portal', label: 'Panduan login WA OTP' },
 ];
 
 function onlyDigits(v: string) {
@@ -65,8 +83,8 @@ export default function Templates({
   const [personalKind, setPersonalKind] = useState<PersonalKind>('kamar');
   const [roomNo, setRoomNo] = useState(params.room || '');
   const [roomTpl, setRoomTpl] = useState<RoomTpl>('auto');
-  const [lateFee, setLateFee] = useState('20000');
-  const [daily, setDaily] = useState('50000');
+  const [lateFee, setLateFee] = useState(String(settings?.lateFeeContinuePerDay ?? 25000));
+  const [daily, setDaily] = useState(String(settings?.lateFeeLeavePerDay ?? 50000));
   const [orderId, setOrderId] = useState('');
   const [groupId, setGroupId] = useState('');
   const [umum, setUmum] = useState<UmumTpl>('rekening');
@@ -103,6 +121,18 @@ export default function Templates({
           dailyRate: onlyDigits(daily),
         });
       }
+      if (roomTpl === 'denda') {
+        return buildLateFeeWaMessage(room, room.name || '', settings);
+      }
+      if (roomTpl === 'pindah') {
+        return buildRoomTransferWaMessage(room, room.name || '', settings);
+      }
+      if (roomTpl === 'pasca_keluar') {
+        return buildPostCheckoutAccessWaMessage(room, room.name || '', settings);
+      }
+      if (roomTpl === 'login_portal') {
+        return buildTenantLoginGuideWaMessage(room, room.name || '', settings);
+      }
       return buildAdminTenantWaMessage(room, room.name || '', roomTpl, settings, '', undefined, includePdf);
     }
     if (personalKind === 'pesanan' && order) {
@@ -137,7 +167,7 @@ export default function Templates({
       : '';
 
   const roomHint =
-    target === 'personal' && personalKind === 'kamar' && room && roomTpl !== 'rencana'
+    target === 'personal' && personalKind === 'kamar' && room && roomTpl === 'auto'
       ? docStateOf(room, account).isPaid
         ? 'Periode berjalan sudah lunas: template Otomatis memakai pesan perpanjangan.'
         : 'Masih ada tagihan: template Otomatis memakai pesan tagihan / pelunasan.'
@@ -202,9 +232,23 @@ export default function Templates({
                 : 'invoice'
               : 'invoice';
       const sendQris = qrisReadyForRoom && botMode !== 'receipt' ? includeQris : false;
+      const lateFeeArg =
+        roomTpl === 'denda'
+          ? {
+              mode: 'auto' as const,
+            }
+          : undefined;
+      const autoLf =
+        roomTpl === 'denda'
+          ? calcLateFee(room, {
+              graceDays: Number(settings?.paymentGraceDays ?? 7),
+              continuePerDay: Number(settings?.lateFeeContinuePerDay ?? 25000),
+              leavePerDay: Number(settings?.lateFeeLeavePerDay ?? 50000),
+            })
+          : null;
       Alert.alert(
         `Kirim bot ke Kamar ${padRoom(room.number)}?`,
-        `Tujuan: ${room.name || '-'} (${room.phone})\nMode: ${botMode}${includePdf ? ' + PDF' : ''}${sendQris ? ' + QRIS' : ''}`,
+        `Tujuan: ${room.name || '-'} (${room.phone})\nMode: ${roomTpl === 'denda' ? 'denda / overstay' : botMode}${includePdf ? ' + PDF' : ''}${sendQris ? ' + QRIS' : ''}${autoLf && autoLf.amount > 0 ? `\nEstimasi denda: Rp ${autoLf.amount.toLocaleString('id-ID')}` : ''}`,
         [
           { text: 'Batal', style: 'cancel' },
           {
@@ -219,7 +263,8 @@ export default function Templates({
                 clean,
                 room.months,
                 includePdf,
-                sendQris
+                sendQris,
+                lateFeeArg
               );
               setBusy(false);
             },
