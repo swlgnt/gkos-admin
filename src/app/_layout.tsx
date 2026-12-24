@@ -92,6 +92,7 @@ function AppShell() {
         <Stack.Screen name="announce" options={{ title: 'Pesan & pengumuman WA' }} />
         <Stack.Screen name="feedback" options={{ title: 'Kritik & saran' }} />
         <Stack.Screen name="mgm" options={{ title: 'Member Get Member' }} />
+        <Stack.Screen name="users" options={{ title: 'Pengguna & penghuni' }} />
         <Stack.Screen name="settings" options={{ title: 'Pengaturan aplikasi' }} />
         <Stack.Screen name="templates" options={{ title: 'Pesan & pengumuman WA' }} />
         <Stack.Screen name="update" options={{ title: 'Pembaruan aplikasi' }} />

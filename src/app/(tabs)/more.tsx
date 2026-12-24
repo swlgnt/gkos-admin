@@ -16,6 +16,7 @@ export default function More() {
     (o) => o.status === 'WAITING_TRANSFER' || o.status === 'WAITING_VERIFICATION'
   ).length;
   const emptyRooms = (account?.rooms || []).filter((r) => r.status === 'Kosong').length;
+  const userCount = (account?.users || []).length;
 
   return (
     <Screen tabScreen tabName="more" title="Lainnya" onRefresh={() => refresh()}>
@@ -98,6 +99,14 @@ export default function More() {
         subtitle="Proses klaim potongan bulan depan / token listrik & atur lokasi banner."
         right={pendingMgm ? <Badge text={`${pendingMgm} menunggu`} tone="amber" /> : undefined}
         onPress={() => router.push('/mgm')}
+      />
+      <ListItem
+        icon="people-outline"
+        tone="sky"
+        title="Pengguna & akun penghuni"
+        subtitle="Sinkronkan penghuni kamar (email & WA-only) serta pantau masa akses pasca keluar."
+        right={userCount ? <Badge text={String(userCount)} tone="soft" /> : undefined}
+        onPress={() => router.push('/users')}
       />
       <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/finance')} />
       <ListItem icon="add-circle-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />

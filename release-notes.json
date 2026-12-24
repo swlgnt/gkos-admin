@@ -1,8 +1,9 @@
 {
-  "version": "1.7.2",
-  "headline": "Simbol ± hanya untuk kamar Dipesan dan sinkronisasi penuh Perlu Tindakan",
+  "version": "1.8.0",
+  "headline": "Sinkronisasi akun penghuni otomatis & rincian denda keterlambatan",
   "items": [
-    "Menghilangkan simbol perkiraan (±) secara otomatis ketika kamar berubah status dari Dipesan menjadi Terisi (maupun Kosong), baik di daftar kamar, detail kamar, pratinjau edit, maupun template WA.",
-    "Menyelaraskan logika Perlu Tindakan dan filter Perlu ditagih / Ubah paket antara Web Admin dan Admin App Mobile agar jumlah kamar yang perlu diingatkan selalu identik."
+    "Menambahkan layar Pengguna & akun penghuni (di menu Lainnya) dengan tombol Sinkronkan dari Data Kamar untuk mendaftarkan penghuni aktif/dipesan baik yang memiliki email maupun hanya nomor WhatsApp.",
+    "Menampilkan penanda Login WA saja dan masa akses pasca keluar maksimal 1 bulan lengkap dengan sisa hari sebelum akun otomatis dinonaktifkan.",
+    "Menambahkan pengaturan rincian denda keterlambatan (Otomatis mulai hari ke-8: Rp25.000/hr lanjut sewa, Rp50.000/hr mau berhenti; serta mode Manual dan Tanpa denda) di detail kamar saat kirim WA dari HP, WA Bot, maupun Email Invoice."
   ]
 }

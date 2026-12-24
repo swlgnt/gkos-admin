@@ -243,6 +243,39 @@ export interface OrderRecord {
   notes?: string;
 }
 
+export type LateFeeMode = 'auto' | 'manual' | 'none';
+export type LateFeeRateKind = 'continue' | 'leave' | 'custom';
+
+export interface LateFeeInput {
+  mode: LateFeeMode;
+  rateKind?: LateFeeRateKind;
+  days?: number;
+  dailyRate?: number;
+  customAmount?: number;
+  note?: string;
+}
+
+export interface LateFeeSummary {
+  mode: LateFeeMode;
+  rateKind: LateFeeRateKind;
+  daysLateTotal: number;
+  chargeableDays: number;
+  dailyRate: number;
+  amount: number;
+  label: string;
+  note: string;
+  isOverstayOnly: boolean;
+  anchorDate: string;
+}
+
+export interface PostCheckoutNotice {
+  exitedAt: string;
+  accessUntil: string;
+  daysLeft: number;
+  roomNumber: number;
+  expired: boolean;
+}
+
 export interface UserRecord {
   email: string;
   name: string;
@@ -253,6 +286,8 @@ export interface UserRecord {
   isPrimary?: boolean;
   lastLogin?: string;
   rooms?: number[];
+  waOnly?: boolean;
+  postCheckout?: PostCheckoutNotice | null;
 }
 
 export interface FinanceRecord {
@@ -362,6 +397,8 @@ export interface AdminSettings
   emailFooter?: string;
   renewalLeadDays?: number;
   paymentGraceDays?: number;
+  lateFeeContinuePerDay?: number;
+  lateFeeLeavePerDay?: number;
   portalVercelUrl?: string;
   rulesPdfUrl?: string;
   ccAllAdmins?: boolean;
@@ -455,6 +492,7 @@ export interface AccountPayload {
   settings?: AdminSettings;
   invoiceSettings?: AdminSettings;
   paymentConfig?: Partial<PaymentConfig>;
+  postCheckoutNotice?: PostCheckoutNotice | null;
 }
 
 /** Complete allowlist of all 63 RPC actions on Code.gs */
@@ -478,6 +516,7 @@ export const ALL_RPC_ACTIONS = [
   'runAutoBillingRemindersNow',
   'saveUser',
   'deleteUser',
+  'syncRoomTenantsToUsers',
   'saveFinance',
   'deleteFinance',
   'saveSettings',

@@ -4,9 +4,9 @@ import { Alert, Linking } from 'react-native';
 import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../../components/ui';
 import { billingOf, docStateOf, graceLabel, sortedRooms, statusTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
-import { calcBilling } from '../../shared/billing';
+import { calcBilling, calcLateFee } from '../../shared/billing';
 import { addMonthsIso, fmtDate, formatRp, padRoom, resolveDatePrecision, todayWibIso, waToNumberUrl } from '../../shared/format';
-import type { RoomRecord, RoomStatus } from '../../shared/types';
+import type { LateFeeInput, LateFeeMode, LateFeeRateKind, RoomRecord, RoomStatus } from '../../shared/types';
 import { buildAdminTenantWaMessage } from '../../shared/waTemplates';
 
 type Mode = 'view' | 'edit' | 'transfer' | 'checkout';
@@ -22,6 +22,11 @@ export default function RoomDetail() {
   const [busy, setBusy] = useState('');
   const [includePdf, setIncludePdf] = useState(true);
   const [includeQris, setIncludeQris] = useState(Boolean(account?.settings?.qris?.includeInWa ?? true));
+  const [lateMode, setLateMode] = useState<LateFeeMode>('auto');
+  const [lateRateKind, setLateRateKind] = useState<LateFeeRateKind>('continue');
+  const [lateDaysText, setLateDaysText] = useState('1');
+  const [lateCustomText, setLateCustomText] = useState('');
+  const [lateNote, setLateNote] = useState('');
   const r = (account?.rooms || []).find((x) => String(x.number) === String(number));
 
   if (!r) {
@@ -51,6 +56,24 @@ export default function RoomDetail() {
   const qrisReady = Boolean(
     account?.settings?.qris?.enabled && account?.settings?.qris?.staticPayload?.trim()
   );
+  const graceDays = Number(account?.settings?.paymentGraceDays ?? 7);
+  const continueRate = Number(account?.settings?.lateFeeContinuePerDay ?? 25000);
+  const leaveRate = Number(account?.settings?.lateFeeLeavePerDay ?? 50000);
+  const lateFeeInput: LateFeeInput = {
+    mode: lateMode,
+    rateKind: lateRateKind,
+    days: num(lateDaysText),
+    customAmount: num(lateCustomText),
+    note: lateNote.trim(),
+  };
+  const lateFee = calcLateFee(r, {
+    input: lateFeeInput,
+    graceDays,
+    continuePerDay: continueRate,
+    leavePerDay: leaveRate,
+  });
+  const basePayAmt = waMode === 'renewal' ? ds.renewalBilling.netTotal : b.remaining;
+  const finalPayAmt = (lateFee.isOverstayOnly ? 0 : basePayAmt) + lateFee.amount;
 
   return (
     <Screen>
@@ -111,6 +134,74 @@ export default function RoomDetail() {
       {r.status !== 'Kosong' ? (
         <>
           <H2>Tagihan & pengingat</H2>
+          <Card style={{ gap: 8 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <P bold>Rincian denda keterlambatan</P>
+              <P muted size={11}>
+                Mulai hr ke-{graceDays + 1} · {r.willLeave ? 'Keluar' : 'Lanjut'}
+              </P>
+            </Row>
+            <Chips<LateFeeMode>
+              value={lateMode}
+              onChange={(m) => {
+                setLateMode(m);
+                if (m === 'manual') {
+                  setLateRateKind(r.willLeave ? 'leave' : 'continue');
+                  setLateDaysText(String(lateFee.chargeableDays > 0 ? lateFee.chargeableDays : 1));
+                }
+              }}
+              options={[
+                { value: 'auto', label: 'Otomatis' },
+                { value: 'manual', label: 'Manual' },
+                { value: 'none', label: 'Tanpa denda' },
+              ]}
+            />
+            {lateMode === 'manual' ? (
+              <>
+                <Chips<LateFeeRateKind>
+                  value={lateRateKind}
+                  onChange={setLateRateKind}
+                  options={[
+                    { value: 'continue', label: `Lanjut ${formatRp(continueRate)}` },
+                    { value: 'leave', label: `Berhenti ${formatRp(leaveRate)}` },
+                    { value: 'custom', label: 'Bebas' },
+                  ]}
+                />
+                {lateRateKind === 'custom' ? (
+                  <Field
+                    label="Nominal denda (Rp)"
+                    value={lateCustomText}
+                    onChangeText={setLateCustomText}
+                    keyboardType="number-pad"
+                    placeholder="Contoh: 50000"
+                  />
+                ) : (
+                  <Field
+                    label="Jumlah hari denda"
+                    value={lateDaysText}
+                    onChangeText={setLateDaysText}
+                    keyboardType="number-pad"
+                  />
+                )}
+                <Field
+                  label="Catatan denda (opsional)"
+                  value={lateNote}
+                  onChangeText={setLateNote}
+                  placeholder="Misal: Keterlambatan pembayaran"
+                />
+              </>
+            ) : null}
+            {!lateFee.isOverstayOnly ? <KeyVal k="Tagihan pokok" v={formatRp(basePayAmt)} /> : null}
+            <KeyVal
+              k={lateFee.amount > 0 ? lateFee.label : 'Denda keterlambatan'}
+              v={lateFee.amount > 0 ? `+${formatRp(lateFee.amount)}` : formatRp(0)}
+            />
+            <KeyVal
+              k={lateFee.isOverstayOnly ? 'Total overstay / denda' : 'Total akhir invoice'}
+              v={formatRp(finalPayAmt)}
+            />
+          </Card>
+
           <Card style={{ gap: 2 }}>
             <SwitchRow label="Sertakan tautan PDF saat kirim WA Bot" value={includePdf} onChange={setIncludePdf} />
             {qrisReady ? (
@@ -123,7 +214,14 @@ export default function RoomDetail() {
                 style={{ flex: 1 }}
                 icon="logo-whatsapp"
                 title="WA dari HP"
-                onPress={() => Linking.openURL(waToNumberUrl(r.phone, buildAdminTenantWaMessage(r, tenant, 'auto', account?.settings)))}
+                onPress={() =>
+                  Linking.openURL(
+                    waToNumberUrl(
+                      r.phone,
+                      buildAdminTenantWaMessage(r, tenant, 'auto', account?.settings, '', undefined, true, false, lateFee)
+                    )
+                  )
+                }
               />
             ) : null}
             <Btn
@@ -135,14 +233,15 @@ export default function RoomDetail() {
               onPress={() =>
                 run(
                   'bot',
-                  `Pesan ${waMode === 'renewal' ? 'perpanjangan' : 'tagihan'} terkirim lewat WA Bot.`,
+                  `Pesan ${lateFee.isOverstayOnly ? 'overstay / denda' : waMode === 'renewal' ? 'perpanjangan' : 'tagihan'} terkirim lewat WA Bot.`,
                   'sendRoomWaBotReminder',
                   r.number,
                   waMode,
                   '',
                   r.months,
                   includePdf,
-                  qrisReady ? includeQris : false
+                  qrisReady ? includeQris : false,
+                  lateFeeInput
                 )
               }
             />
@@ -154,7 +253,9 @@ export default function RoomDetail() {
               icon="mail-outline"
               title="Kirim email invoice"
               busy={busy === 'mail'}
-              onPress={() => run('mail', 'Email invoice terkirim.', 'sendRoomInvoice', r.number, waMode, '', r.months)}
+              onPress={() =>
+                run('mail', 'Email invoice terkirim.', 'sendRoomInvoice', r.number, waMode, '', r.months, lateFeeInput)
+              }
             />
             {r.phone ? <Btn style={{ flex: 1 }} tone="quiet" icon="call-outline" title="Telepon" onPress={() => Linking.openURL(`tel:${r.phone.replace(/[^\d+]/g, '')}`)} /> : null}
           </Row>

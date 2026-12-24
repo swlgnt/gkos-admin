@@ -169,7 +169,7 @@ test('payment plan reminder follows the room dates', () => {
   const t = buildPaymentPlanReminderMessage(r, { paymentGraceDays: 7 } as never);
   assert.match(t, /mulai tanggal 16 bulan ini/);
   assert.match(t, /\(tanggal 23\)/);
-  assert.match(t, /Mulai tanggal 24, dikenakan denda Rp20\.000\/hari/);
+  assert.match(t, /Mulai tanggal 24, dikenakan denda Rp25\.000\/hari/);
   assert.match(t, /Rp50\.000\/hari/);
   const late = buildPaymentPlanReminderMessage(room(6, { start: '2026-12-28', end: '2027-01-28', deposit: 0 }), { paymentGraceDays: 7 } as never);
   assert.match(late, /\(tanggal 4 Januari\)/);
@@ -610,5 +610,80 @@ test('v1.7.2 resolveDatePrecision only shows ± for Dipesan and derive.needsBill
   assert.ok(fs.readFileSync(path.join(root, 'src/app/kamar.tsx'), 'utf8').includes('resolveDatePrecision'));
   assert.ok(fs.readFileSync(path.join(root, 'src/app/room/[number].tsx'), 'utf8').includes('resolveDatePrecision'));
   assert.ok(fs.readFileSync(path.join(root, 'src/shared/waTemplates.ts'), 'utf8').includes('resolveDatePrecision'));
+  assert.ok(!fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8').includes('\u2014'));
+});
+
+test('v1.8.0 tenantSync helpers, calcLateFee rules (3A/4A), doc_tokens codec, and WA/users screen parity', async () => {
+  const {
+    buildWaPlaceholderEmail,
+    doesRoomBelongToUser,
+    evaluatePostCheckoutWindow,
+    isPlaceholderTenantEmail,
+    stripPostCheckoutMarker,
+    upsertPostCheckoutMarker,
+  } = await import('../src/shared/tenantSync');
+  const { calcLateFee, encodeDocRefPayload, parseDocRefPayload } = await import('../src/shared/billing');
+  const { buildAdminTenantWaMessage } = await import('../src/shared/waTemplates');
+
+  // WA-only placeholder & room ownership matching
+  const waId = buildWaPlaceholderEmail('0857-4650-4946');
+  assert.equal(waId, 'wa-6285746504946@penghuni.gkost.local');
+  assert.equal(isPlaceholderTenantEmail(waId), true);
+  assert.equal(isPlaceholderTenantEmail('siti@gmail.com'), false);
+  assert.equal(doesRoomBelongToUser({ email: '', phone: '085746504946' }, waId, ''), true);
+  assert.equal(doesRoomBelongToUser({ email: '', phone: '6285746504946' }, 'other@gmail.com', '0857-4650-4946'), true);
+  assert.equal(doesRoomBelongToUser({ email: 'siti@gmail.com', phone: '' }, 'siti@gmail.com', ''), true);
+
+  // Post-checkout 1-month window
+  const marked = upsertPostCheckoutMarker('Penghuni Kamar 04', '2026-12-01', 4, '2027-01-01');
+  assert.ok(marked.includes('[KELUAR:2026-12-01|KAMAR:04|SAMPAI:2027-01-01]'));
+  assert.equal(stripPostCheckoutMarker(marked), 'Penghuni Kamar 04');
+  assert.equal(evaluatePostCheckoutWindow(marked, '2026-12-10')?.daysLeft, 22);
+  assert.equal(evaluatePostCheckoutWindow(marked, '2026-12-10')?.expired, false);
+  assert.equal(evaluatePostCheckoutWindow(marked, '2027-01-01')?.daysLeft, 0);
+  assert.equal(evaluatePostCheckoutWindow(marked, '2027-01-01')?.expired, false);
+  assert.equal(evaluatePostCheckoutWindow(marked, '2027-01-02')?.expired, true);
+
+  // Late fee rules (3A: day 8 = 1 day fine; 4A: leave uses 50k/day starting day 8)
+  const lateRoom = room(2, { start: '2026-11-01', end: '2026-12-01', deposit: 0 });
+  assert.equal(calcLateFee(lateRoom, { graceDays: 7 }, '2026-12-08').amount, 0);
+  const contDay8 = calcLateFee(lateRoom, { graceDays: 7 }, '2026-12-09');
+  assert.equal(contDay8.chargeableDays, 1);
+  assert.equal(contDay8.amount, 25000);
+  assert.equal(contDay8.isOverstayOnly, false);
+
+  const leaveDay9 = calcLateFee({ ...lateRoom, willLeave: true, deposit: 700000 }, { graceDays: 7 }, '2026-12-10');
+  assert.equal(leaveDay9.chargeableDays, 2);
+  assert.equal(leaveDay9.amount, 100000);
+  assert.equal(leaveDay9.isOverstayOnly, true);
+
+  const manualCustom = calcLateFee(lateRoom, { input: { mode: 'manual', rateKind: 'custom', customAmount: 40000, note: 'Kesepakatan' } }, '2026-12-05');
+  assert.equal(manualCustom.amount, 40000);
+  assert.equal(manualCustom.label, 'Kesepakatan');
+
+  const waived = calcLateFee(lateRoom, { input: { mode: 'none' }, graceDays: 7 }, '2026-12-20');
+  assert.equal(waived.amount, 0);
+
+  // Backward-compatible doc_tokens.ref_id codec
+  assert.equal(encodeDocRefPayload(3, null), '3');
+  assert.equal(parseDocRefPayload('3', 1).months, 3);
+  assert.equal(parseDocRefPayload('', 2).months, 2);
+  const enc = encodeDocRefPayload(1, contDay8);
+  const dec = parseDocRefPayload(enc, 1);
+  assert.equal(dec.lateFeeAmount, 25000);
+  assert.equal(dec.lateFeeDays, 1);
+  assert.equal(dec.isOverstayOnly, false);
+
+  // WA message includes late fee breakdown & overstay-only wording
+  const waWithFine = buildAdminTenantWaMessage(lateRoom, 'Ani', 'invoice', undefined, '', undefined, true, false, contDay8);
+  assert.ok(waWithFine.includes('Denda Keterlambatan'));
+  assert.ok(waWithFine.includes('25.000'));
+  const waOverstay = buildAdminTenantWaMessage({ ...lateRoom, willLeave: true, deposit: 700000 }, 'Ani', 'renewal', undefined, '', undefined, true, false, leaveDay9);
+  assert.ok(waOverstay.includes('Biaya Overstay / Denda Keterlambatan'));
+  assert.ok(waOverstay.includes('100.000'));
+
+  const root = path.resolve(__dirname, '..');
+  assert.ok(fs.readFileSync(path.join(root, 'src/app/users.tsx'), 'utf8').includes('syncRoomTenantsToUsers'));
+  assert.ok(fs.readFileSync(path.join(root, 'src/app/room/[number].tsx'), 'utf8').includes('calcLateFee'));
   assert.ok(!fs.readFileSync(path.join(root, 'release-notes.json'), 'utf8').includes('\u2014'));
 });

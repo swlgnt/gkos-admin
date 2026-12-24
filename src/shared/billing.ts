@@ -1,5 +1,17 @@
 import { addDaysIso, addMonthsIso, diffIsoDays, formatRp, nowWibDatetimeLocal, todayWibIso } from './format';
-import type { ActiveRoomSale, MgmConfig, PublicRoom, RoomRecord, RoomSaleRule } from './types';
+import type {
+  ActiveRoomSale,
+  LateFeeInput,
+  LateFeeRateKind,
+  LateFeeSummary,
+  MgmConfig,
+  PublicRoom,
+  RoomRecord,
+  RoomSaleRule,
+} from './types';
+
+export const DEFAULT_LATE_FEE_CONTINUE = 25000;
+export const DEFAULT_LATE_FEE_LEAVE = 50000;
 
 export function calcDiscount(roomNumber: number, months: number): number {
   const n = Number(roomNumber);
@@ -284,7 +296,7 @@ export function computeRoomDocState(
   };
 }
 
-/** Shared rule matching web admin: unpaid balance, upcoming/grace/overdue window, or renewal window. */
+/** Shared rule matching gkos-admin mobile: unpaid balance, upcoming/grace/overdue window, or renewal window. */
 export function needsRoomBillingReminder(
   r: RoomRecord,
   leadDays = 10,
@@ -294,4 +306,258 @@ export function needsRoomBillingReminder(
   if (r.status === 'Kosong') return false;
   const ds = computeRoomDocState(r, leadDays, graceDays, todayOverride);
   return ds.billing.remaining > 0 || ds.graceTier !== 'none' || ds.inRenewalWindow;
+}
+
+export interface ResolvedRoomPeriod {
+  start: string;
+  months: number;
+  end: string;
+  cycle: number;
+  due: string;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Resolves canonical room lease dates when saving a room.
+ * Prevents stale `end`/`due`/`cycle` values (spread from existing room records)
+ * from suppressing automatic recalculation when `start` or `months` changes,
+ * and self-heals mismatched `end` dates unless the admin explicitly marks `manualEnd`.
+ */
+export function resolveRoomPeriod(
+  prev: Pick<RoomRecord, 'start' | 'months' | 'end' | 'cycle' | 'due'>,
+  input: {
+    status: RoomRecord['status'];
+    start?: unknown;
+    months?: unknown;
+    end?: unknown;
+    cycle?: unknown;
+    due?: unknown;
+    manualEnd?: unknown;
+  },
+  todayIso = todayWibIso()
+): ResolvedRoomPeriod {
+  if (input.status === 'Kosong') {
+    return { start: '', months: 1, end: '', cycle: 1, due: '' };
+  }
+
+  const prevStart = String(prev.start || '').trim().slice(0, 10);
+  const prevEnd = String(prev.end || '').trim().slice(0, 10);
+  const prevDue = String(prev.due || '').trim().slice(0, 10);
+  const prevMonths = Math.max(1, Math.min(24, Number(prev.months) || 1));
+  const prevCycle = Math.max(1, Number(prev.cycle) || prevMonths);
+
+  const months = Math.max(1, Math.min(24, Number(input.months ?? prevMonths) || 1));
+  const rawStart = String(input.start ?? '').trim().slice(0, 10);
+  const start = ISO_DATE_RE.test(rawStart)
+    ? rawStart
+    : ISO_DATE_RE.test(prevStart)
+      ? prevStart
+      : todayIso;
+
+  const autoEnd = addMonthsIso(start, months);
+  const rawEnd = String(input.end ?? '').trim().slice(0, 10);
+  const startChanged = start !== prevStart;
+  const monthsChanged = months !== prevMonths;
+  const manualEnd = input.manualEnd === true || input.manualEnd === 'true';
+
+  const end =
+    manualEnd && ISO_DATE_RE.test(rawEnd)
+      ? rawEnd
+      : ISO_DATE_RE.test(rawEnd) && rawEnd !== prevEnd && !startChanged && !monthsChanged
+        ? rawEnd
+        : autoEnd;
+
+  const rawCycle = Number(input.cycle);
+  const cycle =
+    !monthsChanged && Number.isFinite(rawCycle) && rawCycle >= 1 && Math.round(rawCycle) !== prevCycle
+      ? Math.round(rawCycle)
+      : months;
+
+  const rawDue = String(input.due ?? '').trim().slice(0, 10);
+  const due =
+    ISO_DATE_RE.test(rawDue) && rawDue !== prevDue && !startChanged && !monthsChanged && end === prevEnd
+      ? rawDue
+      : end || start;
+
+  return { start, months, end, cycle, due };
+}
+
+export function calcLateFee(
+  room: RoomRecord,
+  opts?: {
+    input?: LateFeeInput | null;
+    graceDays?: number;
+    continuePerDay?: number;
+    leavePerDay?: number;
+    isPaidOverride?: boolean;
+  },
+  todayOverride?: string
+): LateFeeSummary {
+  const graceDays = Math.max(0, Math.min(30, Number(opts?.graceDays ?? 7)));
+  const continuePerDay = Math.max(0, Math.round(Number(opts?.continuePerDay ?? DEFAULT_LATE_FEE_CONTINUE)));
+  const leavePerDay = Math.max(0, Math.round(Number(opts?.leavePerDay ?? DEFAULT_LATE_FEE_LEAVE)));
+  const today = String(todayOverride || todayWibIso()).slice(0, 10);
+  const anchorDate = String(room.end || room.due || '').slice(0, 10);
+  const rawDaysAfterEnd = room.status !== 'Kosong' && anchorDate ? diffIsoDays(anchorDate, today) : null;
+  const daysLateTotal = rawDaysAfterEnd !== null && rawDaysAfterEnd > 0 ? rawDaysAfterEnd : 0;
+
+  const billing = calcBilling(
+    room.number,
+    room.price,
+    room.months,
+    room.deposit,
+    room.status,
+    room.customDiscount || 0,
+    room.customDiscountNote || ''
+  );
+  const isPaid =
+    opts?.isPaidOverride !== undefined
+      ? opts.isPaidOverride
+      : room.status !== 'Kosong' && billing.remaining === 0 && billing.netTotal > 0;
+
+  const mode = opts?.input?.mode || 'auto';
+  if (mode === 'none' || room.status === 'Kosong') {
+    return {
+      mode: mode === 'none' ? 'none' : 'auto',
+      rateKind: room.willLeave ? 'leave' : 'continue',
+      daysLateTotal,
+      chargeableDays: 0,
+      dailyRate: room.willLeave ? leavePerDay : continuePerDay,
+      amount: 0,
+      label: '',
+      note: String(opts?.input?.note || '').trim(),
+      isOverstayOnly: false,
+      anchorDate,
+    };
+  }
+
+  let rateKind: LateFeeRateKind = room.willLeave ? 'leave' : 'continue';
+  let chargeableDays = 0;
+  let dailyRate = rateKind === 'leave' ? leavePerDay : continuePerDay;
+  let amount = 0;
+  const note = String(opts?.input?.note || '').trim();
+
+  if (mode === 'manual' && opts?.input) {
+    rateKind = opts.input.rateKind || rateKind;
+    if (rateKind === 'custom') {
+      chargeableDays = Math.max(0, Math.round(Number(opts.input.days) || 0));
+      dailyRate = Math.max(0, Math.round(Number(opts.input.dailyRate) || 0));
+      amount = Math.max(0, Math.round(Number(opts.input.customAmount) || 0));
+    } else {
+      dailyRate =
+        opts.input.dailyRate !== undefined && opts.input.dailyRate !== null && Number(opts.input.dailyRate) > 0
+          ? Math.round(Number(opts.input.dailyRate))
+          : rateKind === 'leave'
+            ? leavePerDay
+            : continuePerDay;
+      chargeableDays = Math.max(0, Math.round(Number(opts.input.days) || 0));
+      amount = chargeableDays * dailyRate;
+    }
+  } else {
+    // Auto mode (rules 3A & 4A): days 1..graceDays are free; starting day (graceDays + 1), charge per day past grace.
+    chargeableDays = daysLateTotal > graceDays ? daysLateTotal - graceDays : 0;
+    dailyRate = rateKind === 'leave' ? leavePerDay : continuePerDay;
+    amount = chargeableDays * dailyRate;
+  }
+
+  const isOverstayOnly =
+    amount > 0 &&
+    ((mode === 'auto' && Boolean(room.willLeave)) ||
+      (mode === 'manual' && (rateKind === 'leave' || Boolean(room.willLeave)) && isPaid));
+
+  let label = '';
+  if (amount > 0) {
+    if (rateKind === 'custom') {
+      label = note || 'Denda Keterlambatan (Manual)';
+    } else if (rateKind === 'leave') {
+      label = `Biaya Overstay Keluar (${chargeableDays} hr x ${formatRp(dailyRate)})`;
+    } else {
+      label = `Denda Keterlambatan (${chargeableDays} hr x ${formatRp(dailyRate)})`;
+    }
+  }
+
+  return {
+    mode,
+    rateKind,
+    daysLateTotal,
+    chargeableDays,
+    dailyRate,
+    amount,
+    label,
+    note,
+    isOverstayOnly,
+    anchorDate,
+  };
+}
+
+export interface ParsedDocRefPayload {
+  months: number;
+  lateFeeAmount: number;
+  lateFeeDays: number;
+  lateFeeRate: number;
+  lateFeeKind: LateFeeRateKind;
+  lateFeeLabel: string;
+  isOverstayOnly: boolean;
+}
+
+export function encodeDocRefPayload(months: number, lateFee?: LateFeeSummary | null): string {
+  const m = Math.max(0, Math.round(Number(months) || 0));
+  if (!lateFee || lateFee.amount <= 0) {
+    return m > 0 ? String(m) : '';
+  }
+  return JSON.stringify({
+    m,
+    lf: Math.max(0, Math.round(lateFee.amount)),
+    ld: Math.max(0, Math.round(lateFee.chargeableDays)),
+    lr: Math.max(0, Math.round(lateFee.dailyRate)),
+    lk: lateFee.rateKind,
+    ln: String(lateFee.label || lateFee.note || '').slice(0, 80),
+    ov: lateFee.isOverstayOnly ? 1 : 0,
+  });
+}
+
+export function parseDocRefPayload(refId: unknown, fallbackMonths = 1): ParsedDocRefPayload {
+  const fb = Math.max(1, Math.round(Number(fallbackMonths) || 1));
+  const raw = String(refId ?? '').trim();
+  if (!raw) {
+    return {
+      months: fb,
+      lateFeeAmount: 0,
+      lateFeeDays: 0,
+      lateFeeRate: 0,
+      lateFeeKind: 'continue',
+      lateFeeLabel: '',
+      isOverstayOnly: false,
+    };
+  }
+  if (raw.startsWith('{')) {
+    try {
+      const obj = JSON.parse(raw) as Record<string, unknown>;
+      const kind: LateFeeRateKind =
+        obj.lk === 'leave' || obj.lk === 'custom' ? obj.lk : 'continue';
+      const amount = Math.max(0, Math.round(Number(obj.lf) || 0));
+      return {
+        months: Math.max(1, Math.round(Number(obj.m) || fb)),
+        lateFeeAmount: amount,
+        lateFeeDays: Math.max(0, Math.round(Number(obj.ld) || 0)),
+        lateFeeRate: Math.max(0, Math.round(Number(obj.lr) || 0)),
+        lateFeeKind: kind,
+        lateFeeLabel: String(obj.ln || '').trim(),
+        isOverstayOnly: amount > 0 && Boolean(obj.ov),
+      };
+    } catch {
+      // fall through to numeric fallback
+    }
+  }
+  const n = Number(raw);
+  return {
+    months: Number.isFinite(n) && n > 0 ? Math.max(1, Math.round(n)) : fb,
+    lateFeeAmount: 0,
+    lateFeeDays: 0,
+    lateFeeRate: 0,
+    lateFeeKind: 'continue',
+    lateFeeLabel: '',
+    isOverstayOnly: false,
+  };
 }

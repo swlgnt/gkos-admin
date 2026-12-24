@@ -3,7 +3,7 @@
 # Usage: GKOS_WEB=../gkos sh scripts/sync-shared.sh
 set -e
 WEB="${GKOS_WEB:-../gkos}"
-for f in types format billing waTemplates orderSearch; do
+for f in types format billing waTemplates orderSearch tenantSync; do
   cp "$WEB/src/lib/$f.ts" "src/shared/$f.ts"
 done
 echo "src/shared/ disalin dari $WEB/src/lib. Jalankan: npx tsc --noEmit && npm test"

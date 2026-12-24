@@ -20,6 +20,7 @@ import {
 import type {
   AdminSettings,
   FinanceRecord,
+  LateFeeSummary,
   MgmClaim,
   MgmConfig,
   OrderRecord,
@@ -81,7 +82,8 @@ export function buildAdminTenantWaMessage(
   customNote = '',
   renewalMonthsOverride?: number,
   includeDocLink = true,
-  includeQris = false
+  includeQris = false,
+  lateFee?: LateFeeSummary | null
 ): string {
   const lead = Number(settings?.renewalLeadDays || 10);
   const grace = Number(settings?.paymentGraceDays || 7);
@@ -100,6 +102,8 @@ export function buildAdminTenantWaMessage(
   const banks = buildBankListWaText(settings);
   const fraud = buildAntiFraudWaNote(settings);
   const noteBlock = customNote.trim() ? `\n\nCatatan pengelola: ${customNote.trim()}` : '';
+  const lateAmt = effMode !== 'receipt' ? Math.max(0, Math.round(Number(lateFee?.amount) || 0)) : 0;
+  const overstayOnly = Boolean(effMode !== 'receipt' && lateFee?.isOverstayOnly && lateAmt > 0);
   const pdfBlock = includeDocLink
     ? '\n\n📄 *Buka / Simpan PDF Dokumen Resmi (aktif 24 jam):*\n[Tautan cetak PDF resmi 24 jam disisipkan otomatis oleh Bot]'
     : '';
@@ -109,7 +113,19 @@ export function buildAdminTenantWaMessage(
       : '';
 
   let body = '';
-  if (effMode === 'receipt' || (effMode === 'renewal' && r.willLeave)) {
+  if (overstayOnly) {
+    body =
+      `${sapa} 😊\n\n` +
+      `Mengingatkan rincian *Biaya Overstay / Denda Keterlambatan* di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
+      `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
+      `• Tgl habis masa sewa: ${fmtDate(r.end, 'Pasti')}\n` +
+      `• ${lateFee?.label || 'Biaya Overstay'}: *${formatRp(lateAmt)}*\n` +
+      `• *Total yang harus dibayar: ${formatRp(lateAmt)}*` +
+      pdfBlock +
+      qrisBlock +
+      `\n\nRekening resmi transfer:\n${banks}${noteBlock}\n\n${fraud}\n\n` +
+      `Setelah transfer, mohon kirim bukti bayar ke WA Admin di bawah atau unggah lewat menu *Kamar saya* di ${portal} ya Kak.\n\nTerimakasih 🙏 😊`;
+  } else if (effMode === 'receipt' || (effMode === 'renewal' && r.willLeave)) {
     body =
       `${sapa} 😊\n\n` +
       `Pembayaran sewa kamar Kakak di *${BRAND_FULL} (${BRAND_SHORT})* sudah kami terima dan berstatus *LUNAS*:\n` +
@@ -125,18 +141,21 @@ export function buildAdminTenantWaMessage(
   } else if (effMode === 'renewal') {
     const renM = renewalMonthsOverride || ds.renewalMonths;
     const rb = ds.renewalBilling;
+    const totalWithLate = rb.netTotal + lateAmt;
     body =
       `${sapa} 😊\n\n` +
       `Mengingatkan jadwal *perpanjangan sewa periode berikutnya* di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
       `• Kamar: *Kamar ${padRoom(r.number)}*\n` +
       `• Periode berikutnya: *${fmtDate(ds.renewalStart, 'Pasti')} s/d ${fmtDate(ds.renewalEnd, 'Pasti')}* (${renM} bulan)\n` +
-      `• Total tagihan: *${formatRp(rb.netTotal)}*\n` +
+      `• Total tagihan sewa: *${formatRp(rb.netTotal)}*\n` +
+      (lateAmt > 0 ? `• ${lateFee?.label || 'Denda keterlambatan'}: *+${formatRp(lateAmt)}*\n• *Total yang harus dibayar: ${formatRp(totalWithLate)}*\n` : '') +
       (ds.maxPayDate ? `• Batas bayar maks (+${grace} hr): *${fmtDate(ds.maxPayDate, 'Pasti')}*` : '') +
       pdfBlock +
       qrisBlock +
       `\n\nRekening resmi transfer:\n${banks}${noteBlock}\n\n${fraud}\n\n` +
       `Setelah transfer, mohon kirim bukti bayar ke WA Admin di bawah atau unggah lewat menu *Kamar saya* di ${portal} ya Kak. Jika ada perubahan paket sewa atau rencana keluar, silakan kabari kami terlebih dahulu.\n\nTerimakasih 🙏 😊`;
   } else {
+    const totalWithLate = ds.billing.remaining + lateAmt;
     body =
       `${sapa} 😊\n\n` +
       `Mengingatkan rincian *Tagihan / Pelunasan Sewa* Anda di *${BRAND_FULL} (${BRAND_SHORT})*:\n` +
@@ -144,7 +163,8 @@ export function buildAdminTenantWaMessage(
       `• Periode: ${fmtDate(r.start, resolveDatePrecision(r.status))} s/d ${fmtDate(r.end, resolveDatePrecision(r.status))} (${r.months} bulan)\n` +
       `• Total sewa: ${formatRp(ds.billing.netTotal)}\n` +
       `• Sudah dibayar: ${formatRp(ds.billing.paid)}\n` +
-      `• *Sisa tagihan: ${formatRp(ds.billing.remaining)}*\n` +
+      (lateAmt > 0 ? `• ${lateFee?.label || 'Denda keterlambatan'}: *+${formatRp(lateAmt)}*\n` : '') +
+      `• *${lateAmt > 0 ? 'Total sisa + denda' : 'Sisa tagihan'}: ${formatRp(totalWithLate)}*\n` +
       (ds.maxPayDate ? `• Batas bayar maks (+${grace} hr): *${fmtDate(ds.maxPayDate, 'Pasti')}*` : '') +
       pdfBlock +
       qrisBlock +
@@ -189,7 +209,7 @@ export function buildPaymentPlanReminderMessage(
 ): string {
   const lead = Number(settings?.renewalLeadDays || 10);
   const grace = Number(settings?.paymentGraceDays || 7);
-  const lateFee = Number(terms.lateFeePerDay ?? 20000);
+  const lateFee = Number(terms.lateFeePerDay ?? 25000);
   const daily = Number(terms.dailyRate ?? 50000);
   const ds = computeRoomDocState(r, lead, grace);
   const anchor = (ds.isPaid ? ds.renewalStart : r.start) || r.start || todayWibIso();
