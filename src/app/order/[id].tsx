@@ -5,14 +5,8 @@ import { Badge, Btn, Card, Empty, H1, KeyVal, P, Row, Screen, SwitchRow } from '
 import { orderTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
 import { isFromTenantApp, stripTenantAppTag } from '../../lib/tenantSource';
-import { fmtWibShort, formatRp, orderStatusLabel, padRoom, waToNumberUrl } from '../../shared/format';
+import { fmtWibShort, formatRp, orderPurposeLabel, orderStatusLabel, padRoom, waToNumberUrl } from '../../shared/format';
 import { buildOrderWaReminderMessage } from '../../shared/waTemplates';
-
-const PURPOSE: Record<string, string> = {
-  BOOKING_BARU: 'Pesan kamar baru',
-  PELUNASAN: 'Pelunasan',
-  PERPANJANGAN: 'Perpanjangan',
-};
 
 export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -88,8 +82,8 @@ export default function OrderDetail() {
           Kamar {padRoom(o.room)} · {o.name}
         </H1>
         <KeyVal k="Sumber" v={fromTenantApp ? 'APK Penghuni' : 'Web'} />
-        <KeyVal k="Tujuan" v={PURPOSE[o.purpose] || o.purpose} />
-        <KeyVal k="Paket" v={`${o.months} bulan (${o.payType})`} />
+        <KeyVal k="Tujuan" v={orderPurposeLabel(o.purpose)} />
+        <KeyVal k="Paket" v={o.purpose === 'DEPOSIT_SEWA' ? 'Deposit sewa berikutnya' : `${o.months} bulan (${o.payType})`} />
         <KeyVal k="Dibayar sekarang" v={formatRp(o.payAmount)} />
         <KeyVal k="Total tagihan" v={formatRp(o.totalAmount)} />
         <KeyVal k="Mulai" v={o.startDate || '-'} />

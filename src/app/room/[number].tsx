@@ -96,6 +96,9 @@ export default function RoomDetail() {
             v={`-${formatRp(Number(r.nextRenewalDiscount))}${r.nextRenewalDiscountNote ? ` (${r.nextRenewalDiscountNote})` : ''}`}
           />
         ) : null}
+        {Number(r.depositBalance || 0) > 0 ? (
+          <KeyVal k="Saldo deposit sewa" v={formatRp(Number(r.depositBalance))} />
+        ) : null}
         {r.sale ? <Badge text={`Promo aktif: ${r.sale.label || 'Sale'}`} tone="amber" /> : null}
         {r.status !== 'Kosong' ? (
           <>
@@ -266,9 +269,22 @@ export default function RoomDetail() {
             onPress={() =>
               router.push({
                 pathname: '/finance-new',
-                params: { type: 'Pemasukan', room: String(r.number), party: r.name || r.email || '', amount: String(b.remaining || '') },
+                params: {
+                  type: 'Pemasukan',
+                  category: b.remaining > 0 && b.paid > 0 ? 'Pelunasan DP' : 'Sewa kamar',
+                  room: String(r.number),
+                  party: r.name || r.email || '',
+                  amount: String(b.remaining || ''),
+                  syncRoom: '1',
+                },
               })
             }
+          />
+          <Btn
+            tone="quiet"
+            icon="save-outline"
+            title={Number(r.depositBalance || 0) > 0 ? `Deposit sewa (${formatRp(Number(r.depositBalance))})` : 'Catat deposit sewa berikutnya'}
+            onPress={() => router.push({ pathname: '/deposits', params: { room: String(r.number) } })}
           />
         </>
       ) : null}

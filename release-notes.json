@@ -1,9 +1,9 @@
 {
-  "version": "1.8.1",
-  "headline": "Template WA fitur terbaru & dukungan rumus hitung otomatis Bot WA",
+  "version": "1.8.2",
+  "headline": "Perbaikan sinkronisasi pelunasan kamar & laman Deposit Sewa Berikutnya",
   "items": [
-    "Menambahkan 6 template grup WA baru: Info Denda & Overstay, Panduan Login WA OTP, Info Akses 1 Bulan Pasca Keluar, Rekap Kamar Kena Denda (Live), Rekap Klaim MGM Menunggu (Live), dan Rekap Akun Penghuni (Live).",
-    "Menambahkan 4 template personal kamar baru: Tagihan Denda / Overstay, Konfirmasi Pindah Kamar, Keluar Kos & Akses 1 Bulan, serta Panduan Login WA OTP.",
-    "Menyelaraskan mesin rumus otomatis (+, -, *, max0) dan perintah bot baru (/denda, /mgm, /qris, /promo, /pengguna) bersama Web Admin."
+    "Memperbaiki pencatatan pembayaran masuk (sewa/pelunasan DP) agar otomatis tersinkron ke Sudah Dibayar kamar dan sisa tagihan, dengan opsi ubah status kamar Dipesan ke Terisi.",
+    "Menambahkan laman Deposit Penghuni di Keuangan, Lainnya, dan Detail Kamar untuk mencatat setor deposit, pakai ke sewa/perpanjangan tanpa dobel kas, pengembalian, serta kirim ringkasan WA Bot.",
+    "Mendukung verifikasi pengajuan setor deposit mandiri dari portal penghuni (Kamar Saya)."
   ]
 }

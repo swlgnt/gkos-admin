@@ -10,7 +10,27 @@ export type OrderStatus =
   | 'EXPIRED'
   | 'CANCELLED';
 
-export type OrderPurpose = 'BOOKING_BARU' | 'PELUNASAN' | 'PERPANJANGAN';
+export type OrderPurpose = 'BOOKING_BARU' | 'PELUNASAN' | 'PERPANJANGAN' | 'DEPOSIT_SEWA';
+
+export type DepositMutationType = 'SETOR' | 'PAKAI_SEWA' | 'KEMBALI';
+
+export interface TenantDepositRecord {
+  id: string;
+  date: string;
+  room: number;
+  tenantName: string;
+  tenantEmail: string;
+  tenantPhone: string;
+  type: DepositMutationType;
+  amount: number;
+  method: string;
+  account: string;
+  notes: string;
+  financeId?: string;
+  orderInvoiceId?: string;
+  recordedBy?: string;
+  createdAt?: string;
+}
 
 export type FinanceType =
   | 'Pemasukan'
@@ -92,6 +112,7 @@ export interface RoomRecord extends PublicRoom {
   customDiscountNote?: string;
   nextRenewalDiscount?: number;
   nextRenewalDiscountNote?: string;
+  depositBalance?: number;
 }
 
 export interface BankAccount {
@@ -490,6 +511,7 @@ export interface AccountPayload {
   mgmClaims?: MgmClaim[];
   myMgmClaims?: MgmClaim[];
   repairs?: RepairRecord[];
+  tenantDeposits?: TenantDepositRecord[];
   settings?: AdminSettings;
   invoiceSettings?: AdminSettings;
   paymentConfig?: Partial<PaymentConfig>;
@@ -520,6 +542,10 @@ export const ALL_RPC_ACTIONS = [
   'syncRoomTenantsToUsers',
   'saveFinance',
   'deleteFinance',
+  'saveTenantDeposit',
+  'applyTenantDepositToRoom',
+  'deleteTenantDeposit',
+  'sendTenantDepositWa',
   'saveSettings',
   'sendTestEmail',
   'sendRoomInvoice',

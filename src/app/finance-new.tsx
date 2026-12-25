@@ -1,8 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
-import { Btn, Card, Chips, Field, KeyVal, Label, P, Screen } from '../components/ui';
+import { Btn, Card, Chips, Field, KeyVal, Label, P, Screen, SwitchRow } from '../components/ui';
 import { useApp } from '../lib/store';
+import { calcBilling } from '../shared/billing';
+import { isRoomPaymentFinanceCategory } from '../shared/depositLedger';
 import { formatRp, todayWibIso } from '../shared/format';
 import type { FinanceType } from '../shared/types';
 
@@ -13,13 +15,15 @@ const CATS: Record<EditType, string[]> = {
 };
 
 export default function FinanceNew() {
-  const p = useLocalSearchParams<{ id?: string; type?: string; room?: string; party?: string; amount?: string; category?: string; notes?: string }>();
+  const p = useLocalSearchParams<{ id?: string; type?: string; room?: string; party?: string; amount?: string; category?: string; notes?: string; syncRoom?: string }>();
   const { call, refresh, toast, account: acc } = useApp();
   // Editing an existing entry (opened from the Keuangan tab).
   const orig = p.id ? (acc?.finances || []).find((f) => f.id === p.id) : undefined;
   const editing = Boolean(orig);
-  const [type, setType] = useState<FinanceType>(orig?.type || (p.type === 'Pengeluaran' ? 'Pengeluaran' : 'Pemasukan'));
-  const [category, setCategory] = useState(orig?.category || p.category || (p.type === 'Pengeluaran' ? 'Listrik' : 'Sewa kamar'));
+  const initialType: FinanceType = orig?.type || (p.type === 'Pengeluaran' ? 'Pengeluaran' : 'Pemasukan');
+  const initialCategory = orig?.category || p.category || (p.type === 'Pengeluaran' ? 'Listrik' : 'Sewa kamar');
+  const [type, setType] = useState<FinanceType>(initialType);
+  const [category, setCategory] = useState(initialCategory);
   const [amount, setAmount] = useState(orig ? String(orig.amount) : p.amount || '');
   const [date, setDate] = useState(orig?.date ? String(orig.date).slice(0, 10) : todayWibIso());
   const [room, setRoom] = useState(orig?.room ? String(orig.room) : p.room || '');
@@ -28,10 +32,45 @@ export default function FinanceNew() {
   const [account, setAccount] = useState(orig?.account || 'Bank BRI');
   const [notes, setNotes] = useState(orig?.notes || p.notes || '');
   const [reason, setReason] = useState('');
+  const [syncRoomPayment, setSyncRoomPayment] = useState<boolean>(
+    p.syncRoom === '1' || (initialType === 'Pemasukan' && isRoomPaymentFinanceCategory(initialCategory))
+  );
+  const [markRoomOccupied, setMarkRoomOccupied] = useState(false);
   const [busy, setBusy] = useState(false);
   const simpleType = type === 'Pemasukan' || type === 'Pengeluaran';
 
   const amt = Math.round(Number(amount.replace(/[^\d]/g, '')) || 0);
+  const roomNo = Number(room.trim()) || 0;
+  const targetRoom =
+    type === 'Pemasukan' && roomNo >= 1 && roomNo <= 16
+      ? (acc?.rooms || []).find((r) => r.number === roomNo && r.status !== 'Kosong')
+      : undefined;
+  const curBill = targetRoom
+    ? calcBilling(
+        targetRoom.number,
+        targetRoom.price,
+        targetRoom.months,
+        targetRoom.deposit,
+        targetRoom.status,
+        targetRoom.customDiscount || 0,
+        targetRoom.customDiscountNote || ''
+      )
+    : null;
+  const nextPaidPreview =
+    targetRoom && curBill
+      ? Math.max(0, curBill.paid + (editing ? 0 : amt))
+      : 0;
+  const nextBillPreview = targetRoom
+    ? calcBilling(
+        targetRoom.number,
+        targetRoom.price,
+        targetRoom.months,
+        nextPaidPreview,
+        targetRoom.status,
+        targetRoom.customDiscount || 0,
+        targetRoom.customDiscountNote || ''
+      )
+    : null;
 
   const save = async () => {
     if (amt <= 0) {
@@ -51,6 +90,7 @@ export default function FinanceNew() {
         method,
         account: account.trim() || 'Bank BRI',
         notes: notes.trim(),
+        ...(targetRoom ? { syncRoomPayment, markRoomOccupied: syncRoomPayment && markRoomOccupied } : {}),
       });
       toast(editing ? 'Transaksi diperbarui.' : `${type} ${formatRp(amt)} tercatat.`);
       refresh(true);
@@ -114,7 +154,9 @@ export default function FinanceNew() {
           value={type as EditType}
           onChange={(t) => {
             setType(t);
-            setCategory(CATS[t][0]);
+            const nextCat = CATS[t][0];
+            setCategory(nextCat);
+            setSyncRoomPayment(t === 'Pemasukan' && isRoomPaymentFinanceCategory(nextCat));
           }}
           options={[
             { value: 'Pemasukan', label: 'Pemasukan' },
@@ -133,10 +175,24 @@ export default function FinanceNew() {
       {simpleType ? (
         <>
           <Label>Kategori</Label>
-          <Chips value={category} onChange={setCategory} options={CATS[type as EditType].map((c) => ({ value: c, label: c }))} />
+          <Chips
+            value={category}
+            onChange={(c) => {
+              setCategory(c);
+              setSyncRoomPayment(type === 'Pemasukan' && isRoomPaymentFinanceCategory(c));
+            }}
+            options={CATS[type as EditType].map((c) => ({ value: c, label: c }))}
+          />
         </>
       ) : null}
-      <Field label="Kategori lain (ketik bila tidak ada di atas)" value={category} onChangeText={setCategory} />
+      <Field
+        label="Kategori lain (ketik bila tidak ada di atas)"
+        value={category}
+        onChangeText={(c) => {
+          setCategory(c);
+          setSyncRoomPayment(type === 'Pemasukan' && isRoomPaymentFinanceCategory(c));
+        }}
+      />
       <Field label="Tanggal (YYYY-MM-DD)" value={date} onChangeText={setDate} />
       <Field label="Kamar (1 sampai 16, kosongkan bila umum)" value={room} onChangeText={setRoom} keyboardType="number-pad" maxLength={2} />
       <Field label={type === 'Pemasukan' || type === 'Modal' ? 'Dari' : 'Dibayar ke / pihak'} value={party} onChangeText={setParty} />
@@ -151,6 +207,29 @@ export default function FinanceNew() {
       />
       <Field label="Akun kas / bank" value={account} onChangeText={setAccount} />
       <Field label="Catatan" value={notes} onChangeText={setNotes} multiline />
+      {targetRoom && curBill && nextBillPreview ? (
+        <Card style={{ gap: 6 }}>
+          <SwitchRow
+            label={`Sinkronkan ke Sudah Dibayar Kamar ${String(targetRoom.number).padStart(2, '0')}`}
+            value={syncRoomPayment}
+            onChange={setSyncRoomPayment}
+          />
+          {!editing && syncRoomPayment ? (
+            <>
+              <KeyVal k="Sudah dibayar saat ini" v={formatRp(curBill.paid)} />
+              <KeyVal k="Setelah disimpan" v={`${formatRp(nextBillPreview.paid)} (${nextBillPreview.paidStatus})`} />
+              <KeyVal k="Sisa tagihan kamar" v={formatRp(nextBillPreview.remaining)} strong />
+            </>
+          ) : null}
+          {targetRoom.status === 'Dipesan' && syncRoomPayment ? (
+            <SwitchRow
+              label="Sekalian ubah status kamar ke Terisi"
+              value={markRoomOccupied}
+              onChange={setMarkRoomOccupied}
+            />
+          ) : null}
+        </Card>
+      ) : null}
       {editing ? <Field label="Alasan koreksi / hapus (opsional)" value={reason} onChangeText={setReason} /> : null}
       <Btn icon="checkmark-circle-outline" title={editing ? 'Simpan perubahan' : 'Simpan transaksi'} onPress={save} busy={busy} />
       {editing ? <Btn tone="danger" icon="trash-outline" title="Hapus transaksi" onPress={remove} disabled={busy} /> : null}

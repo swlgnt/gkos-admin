@@ -254,6 +254,21 @@ export function roomShortDesc(roomNumber: number): string {
   return 'Lantai 2 · Non-AC';
 }
 
+export function orderPurposeLabel(purpose: string): string {
+  switch (String(purpose || '').toUpperCase()) {
+    case 'BOOKING_BARU':
+      return 'Pesan kamar baru';
+    case 'PELUNASAN':
+      return 'Pelunasan tagihan';
+    case 'PERPANJANGAN':
+      return 'Perpanjangan sewa';
+    case 'DEPOSIT_SEWA':
+      return 'Setor deposit sewa';
+    default:
+      return String(purpose || '-');
+  }
+}
+
 export function orderStatusLabel(status: OrderStatus | string): string {
   switch (status) {
     case 'WAITING_TRANSFER':

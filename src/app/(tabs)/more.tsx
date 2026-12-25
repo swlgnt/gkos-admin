@@ -5,6 +5,8 @@ import { Badge, H2, ListItem, P, Screen } from '../../components/ui';
 import { API_BASE } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { currentVersionLabel } from '../../lib/update';
+import { summarizeTenantDeposits } from '../../shared/depositLedger';
+import { formatRp } from '../../shared/format';
 
 export default function More() {
   const { account, update, refresh } = useApp();
@@ -17,6 +19,7 @@ export default function More() {
   ).length;
   const emptyRooms = (account?.rooms || []).filter((r) => r.status === 'Kosong').length;
   const userCount = (account?.users || []).length;
+  const depSummary = summarizeTenantDeposits(account?.tenantDeposits || [], account?.rooms || []);
 
   return (
     <Screen tabScreen tabName="more" title="Lainnya" onRefresh={() => refresh()}>
@@ -109,6 +112,14 @@ export default function More() {
         onPress={() => router.push('/users')}
       />
       <ListItem icon="wallet-outline" tone="green" title="Keuangan" subtitle="Ringkasan, grafik, tunggakan, daftar transaksi." onPress={() => router.push('/finance')} />
+      <ListItem
+        icon="save-outline"
+        tone="sky"
+        title="Deposit penghuni"
+        subtitle="Titipan sewa berikutnya: setor, pakai ke sewa, dan pengembalian."
+        right={depSummary.totalHeldDeposit > 0 ? <Badge text={formatRp(depSummary.totalHeldDeposit)} tone="sky" /> : undefined}
+        onPress={() => router.push('/deposits')}
+      />
       <ListItem icon="add-circle-outline" tone="green" title="Catat keuangan" subtitle="Pemasukan atau pengeluaran ke Buku Besar." onPress={() => router.push('/finance-new')} />
       <ListItem
         icon="time-outline"

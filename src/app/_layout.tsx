@@ -80,6 +80,7 @@ function AppShell() {
         <Stack.Screen name="pesanan" options={{ title: 'Pesanan' }} />
         <Stack.Screen name="kamar" options={{ title: 'Kamar' }} />
         <Stack.Screen name="finance" options={{ title: 'Keuangan' }} />
+        <Stack.Screen name="deposits" options={{ title: 'Deposit penghuni' }} />
         <Stack.Screen name="room-pricing" options={{ title: 'Harga & diskon kamar' }} />
         <Stack.Screen name="web-theme" options={{ title: 'Tema web global' }} />
         <Stack.Screen name="order/[id]" options={{ title: 'Detail pesanan' }} />

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { FinanceChart } from '../components/FinanceChart';
 import { Btn, C, Card, Chips, Empty, H2, IconBubble, P, Row, s as ui, Screen, type IconName, type Tone5 } from '../components/ui';
 import { billingOf, categoryBreakdown, financeMonths, monthLabel, monthlySeries, monthSummary, sortedRooms } from '../lib/derive';
+import { summarizeTenantDeposits } from '../shared/depositLedger';
 import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { useAppTheme } from '../lib/theme';
@@ -88,6 +89,10 @@ export default function Finance({
   const sum = monthSummary(account, period);
   const catIn = categoryBreakdown(account, period, 'Pemasukan', 6);
   const catOut = categoryBreakdown(account, period, 'Pengeluaran', 6);
+  const depSummary = useMemo(
+    () => summarizeTenantDeposits(account?.tenantDeposits || [], account?.rooms || []),
+    [account]
+  );
 
   const arrears = useMemo(
     () =>
@@ -153,6 +158,16 @@ export default function Finance({
       </Card>
 
       <Btn icon="add-circle-outline" title="Catat transaksi" onPress={() => router.push('/finance-new')} />
+      <Btn
+        tone="quiet"
+        icon="save-outline"
+        title={
+          depSummary.totalHeldDeposit > 0
+            ? `Dana deposit penghuni: ${formatRp(depSummary.totalHeldDeposit)} (${depSummary.activeTenantCount} kmr)`
+            : 'Kelola deposit sewa penghuni'
+        }
+        onPress={() => router.push('/deposits')}
+      />
       <Btn tone="quiet" icon="time-outline" title="Lihat log aktivitas & audit" onPress={() => router.push('/audit-logs')} />
 
       <Card>
