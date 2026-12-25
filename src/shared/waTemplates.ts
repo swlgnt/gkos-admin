@@ -23,6 +23,7 @@ import {
   normalizeWaPhone,
   padRoom,
   resolveDatePrecision,
+  resolveQrisLinkTtlHours,
   todayWibIso,
 } from './format';
 import { doesRoomBelongToUser, evaluatePostCheckoutWindow, isPlaceholderTenantEmail } from './tenantSync';
@@ -113,12 +114,25 @@ export function buildAdminTenantWaMessage(
   const noteBlock = customNote.trim() ? `\n\nCatatan pengelola: ${customNote.trim()}` : '';
   const lateAmt = effMode !== 'receipt' ? Math.max(0, Math.round(Number(lateFee?.amount) || 0)) : 0;
   const overstayOnly = Boolean(effMode !== 'receipt' && lateFee?.isOverstayOnly && lateAmt > 0);
+  const ttlHours = resolveQrisLinkTtlHours(settings?.qris?.linkTtlHours);
+  const pStartScope = effMode === 'renewal' ? ds.renewalStart : r.start;
+  const pEndScope = effMode === 'renewal' ? ds.renewalEnd : r.end;
+  const scopeLabel = overstayOnly
+    ? 'Biaya Overstay / Denda'
+    : effMode === 'renewal'
+      ? 'Perpanjangan Sewa'
+      : ds.billing.paid > 0
+        ? 'Pelunasan Sewa'
+        : 'Tagihan Sewa';
+  const scopeAmt = overstayOnly
+    ? lateAmt
+    : (effMode === 'renewal' ? ds.renewalBilling.netTotal : ds.billing.remaining) + lateAmt;
   const pdfBlock = includeDocLink
-    ? '\n\n📄 *Buka / Simpan PDF Dokumen Resmi (aktif 24 jam):*\n[Tautan cetak PDF resmi 24 jam disisipkan otomatis oleh Bot]'
+    ? `\n\n📄 *Buka / Simpan PDF Dokumen Resmi (berlaku ${effMode === 'receipt' ? Math.max(24, ttlHours) : ttlHours} jam):*\n[Tautan cetak PDF resmi disisipkan otomatis oleh Bot]`
     : '';
   const qrisBlock =
     includeQris && effMode !== 'receipt' && settings?.qris?.enabled && settings?.qris?.staticPayload
-      ? `\n\n📲 *QRIS DANA (${settings.qris.merchantName || BRAND_SHORT}):* Gambar QRIS dengan nominal otomatis dilampirkan bersama pesan ini.`
+      ? `\n\n📲 *QRIS DANA (${settings.qris.merchantName || BRAND_SHORT}):* Khusus untuk *${scopeLabel} Kamar ${padRoom(r.number)}* (Periode ${fmtDate(pStartScope)} s/d ${fmtDate(pEndScope)} · Nominal *${formatRp(scopeAmt)}*). Tautan berlaku *${ttlHours} jam* dan tidak berlaku untuk tagihan/bulan lain.`
       : '';
 
   let body = '';

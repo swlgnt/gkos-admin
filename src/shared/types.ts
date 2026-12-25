@@ -125,6 +125,7 @@ export interface QrisConfig {
   note: string;
   includeInPdf: boolean;
   includeInWa: boolean;
+  linkTtlHours?: number;
 }
 
 export interface MudikTermsConfig {

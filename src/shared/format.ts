@@ -160,6 +160,18 @@ export function fmtLogin(iso?: string | null): string {
   return Number.isNaN(d.getTime()) ? iso : `${dateTimeFmt.format(d)} WIB`;
 }
 
+export function formatWibDateTime(iso?: string | null): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? String(iso) : `${dateTimeFmt.format(d)} WIB`;
+}
+
+export function resolveQrisLinkTtlHours(raw?: unknown): number {
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n) || n <= 0) return 2;
+  return Math.max(1, Math.min(72, n));
+}
+
 export function todayWibIso(): string {
   const now = new Date(Date.now() + 7 * 3600 * 1000);
   return now.toISOString().slice(0, 10);
@@ -303,6 +315,7 @@ export const DEFAULT_QRIS_CONFIG: QrisConfig = {
   note: 'Scan menggunakan DANA, m-Banking, GoPay, OVO, atau ShopeePay. Nominal otomatis terisi sesuai tagihan, lalu unggah screenshot bukti bayar.',
   includeInPdf: true,
   includeInWa: true,
+  linkTtlHours: 2,
 };
 
 export const DEFAULT_MUDIK_TERMS: MudikTermsConfig = {
