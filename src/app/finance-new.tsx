@@ -35,6 +35,7 @@ export default function FinanceNew() {
   const [syncRoomPayment, setSyncRoomPayment] = useState<boolean>(
     p.syncRoom === '1' || (initialType === 'Pemasukan' && isRoomPaymentFinanceCategory(initialCategory))
   );
+  const [forceSyncFullAmount, setForceSyncFullAmount] = useState(false);
   const [markRoomOccupied, setMarkRoomOccupied] = useState(false);
   const [busy, setBusy] = useState(false);
   const simpleType = type === 'Pemasukan' || type === 'Pengeluaran';
@@ -58,7 +59,7 @@ export default function FinanceNew() {
     : null;
   const nextPaidPreview =
     targetRoom && curBill
-      ? Math.max(0, curBill.paid + (editing ? 0 : amt))
+      ? Math.max(0, curBill.paid + (!editing || forceSyncFullAmount ? amt : 0))
       : 0;
   const nextBillPreview = targetRoom
     ? calcBilling(
@@ -90,7 +91,13 @@ export default function FinanceNew() {
         method,
         account: account.trim() || 'Bank BRI',
         notes: notes.trim(),
-        ...(targetRoom ? { syncRoomPayment, markRoomOccupied: syncRoomPayment && markRoomOccupied } : {}),
+        ...(targetRoom
+          ? {
+              syncRoomPayment,
+              markRoomOccupied: syncRoomPayment && markRoomOccupied,
+              ...(editing && forceSyncFullAmount ? { forceSyncFullAmount: true } : {}),
+            }
+          : {}),
       });
       toast(editing ? 'Transaksi diperbarui.' : `${type} ${formatRp(amt)} tercatat.`);
       refresh(true);
@@ -210,11 +217,25 @@ export default function FinanceNew() {
       {targetRoom && curBill && nextBillPreview ? (
         <Card style={{ gap: 6 }}>
           <SwitchRow
-            label={`Sinkronkan ke Sudah Dibayar Kamar ${String(targetRoom.number).padStart(2, '0')}`}
+            label={
+              editing
+                ? `Sinkronkan selisih nominal ke Kamar ${String(targetRoom.number).padStart(2, '0')}`
+                : `Sinkronkan ke Sudah Dibayar Kamar ${String(targetRoom.number).padStart(2, '0')}`
+            }
             value={syncRoomPayment}
-            onChange={setSyncRoomPayment}
+            onChange={(v) => {
+              setSyncRoomPayment(v);
+              if (!v) setForceSyncFullAmount(false);
+            }}
           />
-          {!editing && syncRoomPayment ? (
+          {editing && syncRoomPayment && curBill.remaining > 0 ? (
+            <SwitchRow
+              label="Tambahkan penuh ke Sudah Dibayar kamar (transaksi lama belum tersinkron)"
+              value={forceSyncFullAmount}
+              onChange={setForceSyncFullAmount}
+            />
+          ) : null}
+          {(!editing && syncRoomPayment) || forceSyncFullAmount ? (
             <>
               <KeyVal k="Sudah dibayar saat ini" v={formatRp(curBill.paid)} />
               <KeyVal k="Setelah disimpan" v={`${formatRp(nextBillPreview.paid)} (${nextBillPreview.paidStatus})`} />
