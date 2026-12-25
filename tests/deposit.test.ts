@@ -9,6 +9,7 @@ import {
   summarizeTenantDeposits,
 } from '../src/shared/depositLedger';
 import { orderPurposeLabel } from '../src/shared/format';
+import { hasUnfilledManualBracket } from '../src/lib/waPlaceholderGuard';
 
 test('mobile depositLedger and room payment sync guards behave accurately', () => {
   assert.equal(isRoomPaymentFinanceCategory('Sewa kamar'), true);
@@ -101,4 +102,15 @@ test('mobile depositLedger and room payment sync guards behave accurately', () =
   ]) {
     assert.ok(!fs.readFileSync(path.join(root, rel), 'utf8').includes('\u2014'), `Em dash found in ${rel}`);
   }
+
+  // WA auto PDF marker must NOT trigger manual [isian] warning, while real brackets still do.
+  assert.equal(
+    hasUnfilledManualBracket('Halo Kak\n\n[Tautan cetak PDF resmi disisipkan otomatis oleh Bot]'),
+    false
+  );
+  assert.equal(
+    hasUnfilledManualBracket('Mohon kirim ulang pada [tgl/jam] ya Kak.\n[Tautan cetak PDF resmi disisipkan otomatis oleh Bot]'),
+    true
+  );
+  assert.ok(fs.readFileSync(path.join(root, 'src/app/templates.tsx'), 'utf8').includes('hasUnfilledManualBracket('));
 });

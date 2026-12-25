@@ -8,6 +8,7 @@ import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { groupContext } from '../lib/templates';
 import { useAppTheme } from '../lib/theme';
+import { hasUnfilledManualBracket } from '../lib/waPlaceholderGuard';
 import { calcLateFee } from '../shared/billing';
 import { DEFAULT_MUDIK_TERMS, padRoom, waToNumberUrl } from '../shared/format';
 import {
@@ -198,7 +199,7 @@ export default function Templates({
   const handleSendBot = () => {
     const clean = msg.trim();
     if (!clean || !canSendBot) return;
-    if (/\[[^\]]+\]/.test(clean)) {
+    if (hasUnfilledManualBracket(clean)) {
       Alert.alert('Masih ada [isian]', 'Ganti teks dalam kurung siku dengan info sebenarnya sebelum dikirim.');
       return;
     }

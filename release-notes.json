@@ -4,6 +4,7 @@
   "items": [
     "Memperbaiki pencatatan pembayaran masuk (sewa/pelunasan DP) agar otomatis tersinkron ke Sudah Dibayar kamar dan sisa tagihan, dengan opsi ubah status kamar Dipesan ke Terisi.",
     "Menambahkan laman Deposit Penghuni di Keuangan, Lainnya, dan Detail Kamar untuk mencatat setor deposit, pakai ke sewa/perpanjangan tanpa dobel kas, pengembalian, serta kirim ringkasan WA Bot.",
-    "Mendukung verifikasi pengajuan setor deposit mandiri dari portal penghuni (Kamar Saya)."
+    "Mendukung verifikasi pengajuan setor deposit mandiri dari portal penghuni (Kamar Saya).",
+    "Memperbaiki peringatan palsu 'Masih ada [isian]' saat mengirim template WA Kuitansi/Invoice dengan tautan PDF otomatis lewat Bot."
   ]
 }
