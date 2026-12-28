@@ -16,7 +16,7 @@ const IPA_URL = `${DL}/GKostAdmin.ipa`;
 const APK_URL = `${DL}/GKostAdmin.apk`;
 const IPA_SIZE = Number(env('IPA_SIZE', '0'));
 const APK_SIZE = Number(env('APK_SIZE', '0'));
-const NOW = new Date().toISOString();
+const NOW = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const meta = fs.existsSync(env('IOS_META')) ? JSON.parse(fs.readFileSync(env('IOS_META'), 'utf8')) : {};
 const esc = (s) =>
   String(s || '')
@@ -42,7 +42,7 @@ const releaseNotesText =
     ? [notesHeadline, ...notesItems.map((item) => `• ${item}`)].filter(Boolean).join('\n')
     : `Pembaruan versi ${VERSION} (build ${BUILD}).`;
 
-const out = 'site';
+const out = env('OUT_DIR', 'site');
 fs.mkdirSync(out, { recursive: true });
 fs.copyFileSync('assets/icon.png', path.join(out, 'icon.png'));
 // AltStore caches an icon by its URL forever, so each build gets its own file name.
@@ -56,8 +56,10 @@ const DESC =
 
 const source = {
   name: 'G Kost Admin',
+  identifier: 'id.gkost.admin.source',
+  sourceURL: `${PAGES}/apps.json`,
   subtitle: 'Aplikasi admin Griya Kost Putri',
-  description: 'Sumber AltStore pribadi untuk aplikasi admin G Kost. Hanya bisa dipakai akun admin terdaftar.',
+  description: 'Sumber AltStore/SideStore/LiveContainer pribadi untuk aplikasi admin G Kost. Hanya bisa dipakai akun admin terdaftar.',
   iconURL: `${PAGES}/${ICON_FILE}`,
   website: PAGES,
   tintColor: '#0D4A38',
@@ -72,6 +74,13 @@ const source = {
       iconURL: `${PAGES}/${ICON_FILE}`,
       tintColor: '#0D4A38',
       category: 'utilities',
+      beta: false,
+      version: VERSION,
+      versionDate: NOW,
+      versionDescription: releaseNotesText,
+      downloadURL: IPA_URL,
+      size: IPA_SIZE,
+      screenshotURLs: [],
       versions: [
         {
           version: VERSION,
@@ -117,6 +126,7 @@ fs.writeFileSync(
 const mb = (n) => (n ? `${(n / 1048576).toFixed(1)} MB` : '');
 const date = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
 const altUrl = `altstore://source?url=${encodeURIComponent(`${PAGES}/apps.json`)}`;
+const sideUrl = `sidestore://source?url=${encodeURIComponent(`${PAGES}/apps.json`)}`;
 
 const html = `<!doctype html>
 <html lang="id">
@@ -165,14 +175,15 @@ const html = `<!doctype html>
   </div>
 
   <div class="card">
-    <span class="tag">iPhone · AltStore</span>
+    <span class="tag">iPhone · SideStore / LiveContainer / AltStore</span>
     <h2>Pasang di iPhone</h2>
-    <a class="btn pri" href="${altUrl}">Tambah sumber ke AltStore</a>
+    <a class="btn pri" href="${sideUrl}">Tambah sumber ke SideStore</a>
+    <a class="btn sec" href="${altUrl}">Tambah sumber ke AltStore</a>
     <ol>
-      <li>Pastikan AltStore sudah terpasang dan AltServer menyala di Mac.</li>
-      <li>Ketuk tombol di atas di iPhone, lalu pilih <b>Add Source</b>.</li>
-      <li>Buka tab <b>Browse</b>, cari <b>G Kost Admin</b>, ketuk <b>FREE</b> / <b>Install</b>.</li>
-      <li>Pembaruan berikutnya muncul otomatis di tab <b>My Apps</b>.</li>
+      <li>Pastikan SideStore, LiveContainer, atau AltStore sudah terpasang di iPhone.</li>
+      <li>Ketuk tombol di atas, lalu pilih <b>Add Source</b>.</li>
+      <li>Untuk LiveContainer / SideStore manual, tambahkan URL lengkap berikut (wajib berakhiran <code>/apps.json</code>, bukan halaman HTML).</li>
+      <li>Atau unduh file <b>GKostAdmin.ipa</b> langsung di bawah, lalu impor lewat tab <b>Apps -&gt; tombol +</b> di LiveContainer.</li>
     </ol>
     <small>Alamat sumber manual: <code>${PAGES}/apps.json</code></small>
     <a class="btn sec" href="${IPA_URL}">Unduh file IPA langsung ${mb(IPA_SIZE) ? `(${mb(IPA_SIZE)})` : ''}</a>
