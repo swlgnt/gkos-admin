@@ -383,6 +383,29 @@ export function resolveRoomPeriod(
   return { start, months, end, cycle, due };
 }
 
+export function normalizeRoomLateFeeConfig(raw: unknown): LateFeeInput | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
+  const mode = o.mode === 'manual' || o.mode === 'none' ? o.mode : 'auto';
+  if (mode === 'auto') return null;
+  const note = String(o.note || '').trim().slice(0, 140);
+  if (mode === 'none') {
+    return note ? { mode: 'none', note } : { mode: 'none' };
+  }
+  const rateKind: LateFeeRateKind = o.rateKind === 'leave' || o.rateKind === 'custom' ? o.rateKind : 'continue';
+  const days = Math.max(0, Math.min(365, Math.round(Number(o.days) || 0)));
+  const dailyRate = Math.max(0, Math.round(Number(o.dailyRate) || 0));
+  const customAmount = dailyRate > 0 ? 0 : Math.max(0, Math.round(Number(o.customAmount) || 0));
+  return {
+    mode: 'manual',
+    rateKind,
+    days,
+    ...(dailyRate > 0 ? { dailyRate } : {}),
+    ...(customAmount > 0 ? { customAmount } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
 export function calcLateFee(
   room: RoomRecord,
   opts?: {
@@ -416,7 +439,8 @@ export function calcLateFee(
       ? opts.isPaidOverride
       : room.status !== 'Kosong' && billing.remaining === 0 && billing.netTotal > 0;
 
-  const mode = opts?.input?.mode || 'auto';
+  const effectiveInput = opts?.input !== undefined ? opts.input : (room.lateFeeConfig ?? null);
+  const mode = effectiveInput?.mode || 'auto';
   if (mode === 'none' || room.status === 'Kosong') {
     return {
       mode: mode === 'none' ? 'none' : 'auto',
@@ -426,7 +450,7 @@ export function calcLateFee(
       dailyRate: room.willLeave ? leavePerDay : continuePerDay,
       amount: 0,
       label: '',
-      note: String(opts?.input?.note || '').trim(),
+      note: String(effectiveInput?.note || '').trim(),
       isOverstayOnly: false,
       anchorDate,
     };
@@ -436,22 +460,22 @@ export function calcLateFee(
   let chargeableDays = 0;
   let dailyRate = rateKind === 'leave' ? leavePerDay : continuePerDay;
   let amount = 0;
-  const note = String(opts?.input?.note || '').trim();
+  const note = String(effectiveInput?.note || '').trim();
 
-  if (mode === 'manual' && opts?.input) {
-    rateKind = opts.input.rateKind || rateKind;
+  if (mode === 'manual' && effectiveInput) {
+    rateKind = effectiveInput.rateKind || rateKind;
     if (rateKind === 'custom') {
-      chargeableDays = Math.max(0, Math.round(Number(opts.input.days) || 0));
-      dailyRate = Math.max(0, Math.round(Number(opts.input.dailyRate) || 0));
-      amount = Math.max(0, Math.round(Number(opts.input.customAmount) || 0));
+      chargeableDays = Math.max(0, Math.round(Number(effectiveInput.days) || 0));
+      dailyRate = Math.max(0, Math.round(Number(effectiveInput.dailyRate) || 0));
+      amount = dailyRate > 0 ? chargeableDays * dailyRate : Math.max(0, Math.round(Number(effectiveInput.customAmount) || 0));
     } else {
       dailyRate =
-        opts.input.dailyRate !== undefined && opts.input.dailyRate !== null && Number(opts.input.dailyRate) > 0
-          ? Math.round(Number(opts.input.dailyRate))
+        effectiveInput.dailyRate !== undefined && effectiveInput.dailyRate !== null && Number(effectiveInput.dailyRate) > 0
+          ? Math.round(Number(effectiveInput.dailyRate))
           : rateKind === 'leave'
             ? leavePerDay
             : continuePerDay;
-      chargeableDays = Math.max(0, Math.round(Number(opts.input.days) || 0));
+      chargeableDays = Math.max(0, Math.round(Number(effectiveInput.days) || 0));
       amount = chargeableDays * dailyRate;
     }
   } else {
@@ -469,7 +493,7 @@ export function calcLateFee(
   let label = '';
   if (amount > 0) {
     if (rateKind === 'custom') {
-      label = note || 'Denda Keterlambatan (Manual)';
+      label = dailyRate > 0 && chargeableDays > 0 ? `${note || 'Denda Keterlambatan'} (${chargeableDays} hr x ${formatRp(dailyRate)})` : note || 'Denda Keterlambatan (Manual)';
     } else if (rateKind === 'leave') {
       label = `Biaya Overstay Keluar (${chargeableDays} hr x ${formatRp(dailyRate)})`;
     } else {

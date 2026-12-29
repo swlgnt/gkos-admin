@@ -11,6 +11,7 @@ import { useAppTheme } from '../lib/theme';
 import { hasUnfilledManualBracket } from '../lib/waPlaceholderGuard';
 import { calcLateFee } from '../shared/billing';
 import { DEFAULT_MUDIK_TERMS, padRoom, waToNumberUrl } from '../shared/format';
+import { parseWibScheduleToUnix, stripAutoBotPdfPlaceholder } from '../shared/waScheduleLive';
 import {
   buildAdminTenantWaMessage,
   buildAntiFraudWaNote,
@@ -91,9 +92,26 @@ export default function Templates({
   const [umum, setUmum] = useState<UmumTpl>('rekening');
   const [includePdf, setIncludePdf] = useState(true);
   const [includeQris, setIncludeQris] = useState(Boolean(settings?.qris?.includeInWa ?? true));
+  const [scheduleInput, setScheduleInput] = useState('');
   const [msg, setMsg] = useState('');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const normalizedSchedule = scheduleInput.trim().replace(/\s+/, 'T');
+
+  useEffect(() => {
+    setScheduleInput('');
+  }, [target, personalKind, roomNo, orderId, groupId, roomTpl]);
+
+  function wibPreset(hoursFromNow: number | 'tomorrow8') {
+    const now = new Date();
+    if (hoursFromNow === 'tomorrow8') {
+      const wib = new Date(now.getTime() + 7 * 3600000 + 86400000);
+      return `${wib.toISOString().slice(0, 10)} 08:00`;
+    }
+    const wib = new Date(now.getTime() + (7 + hoursFromNow) * 3600000);
+    return `${wib.toISOString().slice(0, 10)} ${wib.toISOString().slice(11, 16)}`;
+  }
 
   const qrisConfigReady = Boolean(settings?.qris?.enabled && settings?.qris?.staticPayload?.trim());
 
@@ -180,20 +198,27 @@ export default function Templates({
     (personalKind === 'kamar' && Boolean(room?.phone)) ||
     (personalKind === 'pesanan' && Boolean(order?.phone));
 
+  const manualText = useMemo(
+    () =>
+      stripAutoBotPdfPlaceholder(msg)
+        .replace(/\n*📲 \*QRIS DANA \([^\n]*\):\* (?:Khusus untuk|Gambar QRIS)[^\n]*/gi, '')
+        .trim(),
+    [msg]
+  );
+
   const handleCopy = async () => {
-    if (!msg.trim()) return;
-    await Clipboard.setStringAsync(msg);
+    if (!manualText) return;
+    await Clipboard.setStringAsync(manualText);
     toast('Pesan disalin. Tinggal tempel di WhatsApp.');
   };
 
   const handleOpenWa = () => {
-    const clean = msg.trim();
-    if (!clean) return;
+    if (!manualText || Boolean(normalizedSchedule)) return;
     if (phone) {
-      Linking.openURL(waToNumberUrl(phone, clean));
+      Linking.openURL(waToNumberUrl(phone, manualText));
       return;
     }
-    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(clean)}`);
+    Linking.openURL(`https://wa.me/?text=${encodeURIComponent(manualText)}`);
   };
 
   const handleSendBot = () => {
@@ -203,16 +228,30 @@ export default function Templates({
       Alert.alert('Masih ada [isian]', 'Ganti teks dalam kurung siku dengan info sebenarnya sebelum dikirim.');
       return;
     }
+    const sched = parseWibScheduleToUnix(normalizedSchedule);
+    if (sched.error) {
+      Alert.alert('Jadwal WIB tidak valid', sched.error);
+      return;
+    }
+    const whenText = sched.label ? `Jadwal: ${sched.label}\n` : '';
+    const actionLabel = sched.label ? 'Jadwalkan' : 'Kirim';
 
     if (target === 'tenant' || target === 'admin') {
       const dest = target === 'tenant' ? 'Grup Penghuni' : 'Grup Admin';
-      Alert.alert(`Kirim lewat bot ke ${dest}?`, clean.slice(0, 300), [
+      Alert.alert(`${actionLabel} lewat bot ke ${dest}?`, `${whenText}${clean.slice(0, 260)}`, [
         { text: 'Batal', style: 'cancel' },
         {
-          text: 'Kirim',
+          text: actionLabel,
           onPress: async () => {
             setBusy(true);
-            await act(`Pengumuman terkirim ke ${dest}.`, 'sendFonnteGroupAnnouncement', target, clean, '');
+            const ok = await act(
+              sched.label ? `Pengumuman ke ${dest} dijadwalkan (${sched.label}).` : `Pengumuman terkirim ke ${dest}.`,
+              'sendFonnteGroupAnnouncement',
+              target,
+              clean,
+              normalizedSchedule
+            );
+            if (ok) setScheduleInput('');
             setBusy(false);
           },
         },
@@ -234,39 +273,41 @@ export default function Templates({
               : 'invoice';
       const sendQris = qrisReadyForRoom && botMode !== 'receipt' ? includeQris : false;
       const lateFeeArg =
-        roomTpl === 'denda'
-          ? {
-              mode: 'auto' as const,
-            }
-          : undefined;
+        botMode === 'receipt'
+          ? { mode: 'none' as const }
+          : room.lateFeeConfig || { mode: 'auto' as const };
       const autoLf =
-        roomTpl === 'denda'
-          ? calcLateFee(room, {
+        botMode === 'receipt'
+          ? null
+          : calcLateFee(room, {
+              input: lateFeeArg,
               graceDays: Number(settings?.paymentGraceDays ?? 7),
               continuePerDay: Number(settings?.lateFeeContinuePerDay ?? 25000),
               leavePerDay: Number(settings?.lateFeeLeavePerDay ?? 50000),
-            })
-          : null;
+            });
       Alert.alert(
-        `Kirim bot ke Kamar ${padRoom(room.number)}?`,
-        `Tujuan: ${room.name || '-'} (${room.phone})\nMode: ${roomTpl === 'denda' ? 'denda / overstay' : botMode}${includePdf ? ' + PDF' : ''}${sendQris ? ' + QRIS' : ''}${autoLf && autoLf.amount > 0 ? `\nEstimasi denda: Rp ${autoLf.amount.toLocaleString('id-ID')}` : ''}`,
+        `${actionLabel} bot ke Kamar ${padRoom(room.number)}?`,
+        `${whenText}Tujuan: ${room.name || '-'} (${room.phone})\nMode: ${roomTpl === 'denda' ? 'denda / overstay' : botMode}${includePdf ? ' + PDF' : ''}${sendQris ? ' + QRIS' : ''}${autoLf && autoLf.amount > 0 ? `\nEstimasi denda: Rp ${autoLf.amount.toLocaleString('id-ID')}` : ''}`,
         [
           { text: 'Batal', style: 'cancel' },
           {
-            text: 'Kirim',
+            text: actionLabel,
             onPress: async () => {
               setBusy(true);
-              await act(
-                `Pesan bot terkirim ke Kamar ${padRoom(room.number)}.`,
+              const ok = await act(
+                sched.label
+                  ? `Pesan bot untuk Kamar ${padRoom(room.number)} dijadwalkan (${sched.label}).`
+                  : `Pesan bot terkirim ke Kamar ${padRoom(room.number)}.`,
                 'sendRoomWaBotReminder',
                 room.number,
                 botMode,
-                clean,
+                { text: clean, fullMessage: true, scheduleIso: normalizedSchedule },
                 room.months,
                 includePdf,
                 sendQris,
                 lateFeeArg
               );
+              if (ok) setScheduleInput('');
               setBusy(false);
             },
           },
@@ -278,21 +319,25 @@ export default function Templates({
     if (personalKind === 'pesanan' && order) {
       const sendQris = qrisReadyForOrder ? includeQris : false;
       Alert.alert(
-        `Kirim bot untuk ${order.invoiceId}?`,
-        `Tujuan: ${order.name} (${order.phone})${sendQris ? '\nLampiran: QRIS DANA Dinamis' : ''}`,
+        `${actionLabel} bot untuk ${order.invoiceId}?`,
+        `${whenText}Tujuan: ${order.name} (${order.phone})${sendQris ? '\nLampiran: QRIS DANA Dinamis' : ''}`,
         [
           { text: 'Batal', style: 'cancel' },
           {
-            text: 'Kirim',
+            text: actionLabel,
             onPress: async () => {
               setBusy(true);
-              await act(
-                `Pengingat WA Bot untuk ${order.invoiceId} terkirim.`,
+              const ok = await act(
+                sched.label
+                  ? `Pengingat WA Bot untuk ${order.invoiceId} dijadwalkan (${sched.label}).`
+                  : `Pengingat WA Bot untuk ${order.invoiceId} terkirim.`,
                 'sendOrderWaBotReminder',
                 order.invoiceId,
                 clean,
-                sendQris
+                sendQris,
+                normalizedSchedule
               );
+              if (ok) setScheduleInput('');
               setBusy(false);
             },
           },
@@ -336,6 +381,9 @@ export default function Templates({
             onChange={setGroupId}
             options={groupList.map((t) => ({ value: t.id, label: t.label }))}
           />
+          <P muted size={12}>
+            Bot menghitung rumus seperti {'{{hitung_rp: 700000 * 3 - 100000}}'}.
+          </P>
         </>
       ) : (
         <>
@@ -539,6 +587,30 @@ export default function Templates({
         />
       </Row>
 
+      {canSendBot ? (
+        <Card style={{ gap: 8 }}>
+          <Field
+            label="Jadwal Kirim (opsional, WIB · kosong = kirim sekarang)"
+            value={scheduleInput}
+            onChangeText={setScheduleInput}
+            placeholder="YYYY-MM-DD HH:mm (mis. 2026-12-30 09:00)"
+            autoCapitalize="none"
+          />
+          <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+            <Btn small tone="quiet" title="+1 jam" onPress={() => setScheduleInput(wibPreset(1))} />
+            <Btn small tone="quiet" title="Besok 08:00" onPress={() => setScheduleInput(wibPreset('tomorrow8'))} />
+            {normalizedSchedule ? (
+              <Btn small tone="quiet" title="Kirim sekarang" onPress={() => setScheduleInput('')} />
+            ) : null}
+          </Row>
+          <P muted size={12}>
+            {normalizedSchedule
+              ? 'Bot memakai isi pesan saat ini. Kirim langsung lewat wa.me dinonaktifkan selama jadwal terisi.'
+              : 'Hanya bot yang bisa menjadwalkan pesan. Masa berlaku PDF dan QRIS dihitung mulai sekarang.'}
+          </P>
+        </Card>
+      ) : null}
+
       <Card style={{ padding: 10 }}>
         <Row style={{ gap: 8 }}>
           <Btn
@@ -547,14 +619,14 @@ export default function Templates({
             icon="copy-outline"
             title="Salin"
             style={{ flex: 1 }}
-            disabled={!msg.trim()}
+            disabled={!manualText}
             onPress={handleCopy}
           />
           <Btn
             small
             tone="quiet"
             icon="paper-plane-outline"
-            title="Kirim Bot"
+            title={normalizedSchedule ? 'Jadwalkan Bot' : 'Kirim Bot'}
             style={{ flex: 1.15 }}
             busy={busy}
             disabled={!msg.trim() || !canSendBot}
@@ -565,7 +637,7 @@ export default function Templates({
             icon="logo-whatsapp"
             title="Kirim WA"
             style={{ flex: 1.15 }}
-            disabled={!msg.trim()}
+            disabled={!manualText || Boolean(normalizedSchedule)}
             onPress={handleOpenWa}
           />
         </Row>

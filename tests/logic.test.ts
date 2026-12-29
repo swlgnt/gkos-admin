@@ -389,7 +389,7 @@ test('v1.5.0 sync: shared WA templates, billing MGM deduction, unified WA screen
   assert.ok(tplSrc.includes("label: 'Grup Admin'"));
   assert.ok(tplSrc.includes("label: 'Personal'"));
   assert.ok(tplSrc.includes('title="Salin"'));
-  assert.ok(tplSrc.includes('title="Kirim Bot"'));
+  assert.ok(tplSrc.includes('Kirim Bot') && tplSrc.includes('Jadwalkan Bot'));
   assert.ok(tplSrc.includes('title="Kirim WA"'));
   assert.ok(tplSrc.includes('height: 240'), 'Message field must use fixed height instead of minHeight');
   assert.ok(!tplSrc.includes('minHeight: 200'), 'Message field must not use unbounded minHeight');

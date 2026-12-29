@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../../components/ui';
 import { billingOf, docStateOf, graceLabel, sortedRooms, statusTone } from '../../lib/derive';
 import { useApp } from '../../lib/store';
-import { calcBilling, calcLateFee } from '../../shared/billing';
+import { calcBilling, calcLateFee, normalizeRoomLateFeeConfig } from '../../shared/billing';
+import { computeRoomFinanceReconciliation } from '../../shared/depositLedger';
 import { addMonthsIso, fmtDate, formatRp, padRoom, resolveDatePrecision, todayWibIso, waToNumberUrl } from '../../shared/format';
 import type { LateFeeInput, LateFeeMode, LateFeeRateKind, RoomRecord, RoomStatus } from '../../shared/types';
 import { buildAdminTenantWaMessage } from '../../shared/waTemplates';
@@ -25,9 +26,28 @@ export default function RoomDetail() {
   const [lateMode, setLateMode] = useState<LateFeeMode>('auto');
   const [lateRateKind, setLateRateKind] = useState<LateFeeRateKind>('continue');
   const [lateDaysText, setLateDaysText] = useState('1');
-  const [lateCustomText, setLateCustomText] = useState('');
+  const [lateDailyRateText, setLateDailyRateText] = useState('25000');
   const [lateNote, setLateNote] = useState('');
   const r = (account?.rooms || []).find((x) => String(x.number) === String(number));
+  const continueDefaultRate = Number(account?.settings?.lateFeeContinuePerDay ?? 25000);
+  const lateCfgJson = JSON.stringify(r?.lateFeeConfig || null);
+
+  useEffect(() => {
+    const cfg = r?.lateFeeConfig;
+    if (!cfg) {
+      setLateMode('auto');
+      setLateRateKind(r?.willLeave ? 'leave' : 'continue');
+      setLateDaysText('1');
+      setLateDailyRateText(String(continueDefaultRate));
+      setLateNote('');
+      return;
+    }
+    setLateMode(cfg.mode);
+    setLateRateKind(cfg.rateKind || (r?.willLeave ? 'leave' : 'continue'));
+    setLateDaysText(String(cfg.days ?? 1));
+    setLateDailyRateText(String(cfg.dailyRate ?? continueDefaultRate));
+    setLateNote(cfg.note || '');
+  }, [r?.number, r?.version, r?.willLeave, lateCfgJson, continueDefaultRate]);
 
   if (!r) {
     return (
@@ -63,7 +83,7 @@ export default function RoomDetail() {
     mode: lateMode,
     rateKind: lateRateKind,
     days: num(lateDaysText),
-    customAmount: num(lateCustomText),
+    ...(lateRateKind === 'custom' ? { dailyRate: num(lateDailyRateText), customAmount: 0 } : {}),
     note: lateNote.trim(),
   };
   const lateFee = calcLateFee(r, {
@@ -163,21 +183,34 @@ export default function RoomDetail() {
               <>
                 <Chips<LateFeeRateKind>
                   value={lateRateKind}
-                  onChange={setLateRateKind}
+                  onChange={(kind) => {
+                    setLateRateKind(kind);
+                    if (kind === 'custom' && num(lateDailyRateText) === 0) {
+                      setLateDailyRateText(String(continueRate));
+                    }
+                  }}
                   options={[
                     { value: 'continue', label: `Lanjut ${formatRp(continueRate)}` },
                     { value: 'leave', label: `Berhenti ${formatRp(leaveRate)}` },
-                    { value: 'custom', label: 'Bebas' },
+                    { value: 'custom', label: 'Bebas / Hari' },
                   ]}
                 />
                 {lateRateKind === 'custom' ? (
-                  <Field
-                    label="Nominal denda (Rp)"
-                    value={lateCustomText}
-                    onChangeText={setLateCustomText}
-                    keyboardType="number-pad"
-                    placeholder="Contoh: 50000"
-                  />
+                  <>
+                    <Field
+                      label="Nominal denda / hari (Rp)"
+                      value={lateDailyRateText}
+                      onChangeText={setLateDailyRateText}
+                      keyboardType="number-pad"
+                      placeholder="Contoh: 25000"
+                    />
+                    <Field
+                      label="Jumlah hari denda"
+                      value={lateDaysText}
+                      onChangeText={setLateDaysText}
+                      keyboardType="number-pad"
+                    />
+                  </>
                 ) : (
                   <Field
                     label="Jumlah hari denda"
@@ -202,6 +235,23 @@ export default function RoomDetail() {
             <KeyVal
               k={lateFee.isOverstayOnly ? 'Total overstay / denda' : 'Total akhir invoice'}
               v={formatRp(finalPayAmt)}
+            />
+            <Btn
+              small
+              tone="quiet"
+              icon="save-outline"
+              title="Simpan denda ke kamar"
+              busy={busy === 'save-fee'}
+              onPress={() =>
+                run('save-fee', `Denda Kamar ${padRoom(r.number)} disimpan & disinkronkan.`, 'saveRoom', {
+                  ...r,
+                  lateFeeConfig: normalizeRoomLateFeeConfig(lateFeeInput) || { mode: 'auto' },
+                  adjustLatestFinance: false,
+                  recordFinance: false,
+                  number: r.number,
+                  version: r.version,
+                })
+              }
             />
           </Card>
 
@@ -311,8 +361,12 @@ export default function RoomDetail() {
 }
 
 function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
-  const { act } = useApp();
+  const { account, act } = useApp();
   const [busy, setBusy] = useState(false);
+  const graceDays = Number(account?.settings?.paymentGraceDays ?? 7);
+  const continueRate = Number(account?.settings?.lateFeeContinuePerDay ?? 25000);
+  const leaveRate = Number(account?.settings?.lateFeeLeavePerDay ?? 50000);
+  const initCfg = r.lateFeeConfig;
   const [f, setF] = useState({
     status: r.status as RoomStatus,
     name: r.name || '',
@@ -326,6 +380,11 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
     customDiscountNote: r.customDiscountNote || '',
     willLeave: Boolean(r.willLeave),
     recordFinance: false,
+    lateMode: (initCfg?.mode || 'auto') as LateFeeMode,
+    lateRateKind: (initCfg?.rateKind || (r.willLeave ? 'leave' : 'continue')) as LateFeeRateKind,
+    lateDays: String(initCfg?.days ?? 1),
+    lateDailyRate: String(initCfg?.dailyRate ?? continueRate),
+    lateNote: initCfg?.note || '',
   });
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const previewMonths = Math.max(1, Math.min(24, num(f.months) || 1));
@@ -340,6 +399,40 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
     num(f.customDiscount),
     f.customDiscountNote
   );
+  const reconcile = computeRoomFinanceReconciliation({
+    finances: account?.finances || [],
+    roomNumber: r.number,
+    periodStart: previewStart,
+    periodEnd: previewEnd,
+    currentDeposit: num(f.deposit),
+    netTotal: previewBill.netTotal,
+    graceDays,
+  });
+  const editLateFeeInput: LateFeeInput = {
+    mode: f.lateMode,
+    rateKind: f.lateRateKind,
+    days: num(f.lateDays),
+    ...(f.lateRateKind === 'custom' ? { dailyRate: num(f.lateDailyRate), customAmount: 0 } : {}),
+    note: f.lateNote.trim(),
+  };
+  const editPreviewRoom: RoomRecord = {
+    ...r,
+    price: num(f.price),
+    status: f.status,
+    start: previewStart,
+    months: previewMonths,
+    end: previewEnd,
+    deposit: num(f.deposit),
+    willLeave: f.willLeave,
+    customDiscount: num(f.customDiscount),
+    customDiscountNote: f.customDiscountNote,
+  };
+  const editLateFeeSummary = calcLateFee(editPreviewRoom, {
+    input: editLateFeeInput,
+    graceDays,
+    continuePerDay: continueRate,
+    leavePerDay: leaveRate,
+  });
 
   const save = async () => {
     setBusy(true);
@@ -364,6 +457,7 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
       customDiscountNote: f.customDiscountNote.trim(),
       willLeave: f.willLeave,
       recordFinance: f.recordFinance,
+      lateFeeConfig: f.status === 'Kosong' ? { mode: 'auto' } : (normalizeRoomLateFeeConfig(editLateFeeInput) || { mode: 'auto' }),
       number: r.number,
       version: r.version,
     });
@@ -399,12 +493,92 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
             <KeyVal k="Sisa tagihan" v={`${formatRp(previewBill.remaining)} (${previewBill.paidStatus})`} />
           </Card>
           <Field label="Sudah dibayar (Rp)" value={f.deposit} onChangeText={(deposit) => set({ deposit })} keyboardType="number-pad" />
+          {reconcile.showBanner ? (
+            <Card style={{ gap: 8 }}>
+              <P size={12}>
+                Di Keuangan periode ini tercatat pembayaran Kamar {padRoom(r.number)} sebesar{' '}
+                {formatRp(reconcile.matchedTotal)} (Sudah dibayar saat ini {formatRp(num(f.deposit))}).
+                {reconcile.excessAmount > 0
+                  ? ` Kelebihan ${formatRp(reconcile.excessAmount)} (denda/lainnya) tidak ditambahkan ke sewa pokok.`
+                  : ''}
+              </P>
+              <Btn
+                small
+                title={`Terapkan ${formatRp(reconcile.suggestedDeposit)} (Tanpa Dobel Keuangan)`}
+                onPress={() => set({ deposit: String(reconcile.suggestedDeposit), recordFinance: false })}
+              />
+            </Card>
+          ) : null}
           <Field label="Diskon khusus (Rp)" value={f.customDiscount} onChangeText={(customDiscount) => set({ customDiscount })} keyboardType="number-pad" />
           {num(f.customDiscount) > 0 ? (
             <Field label="Keterangan diskon" value={f.customDiscountNote} onChangeText={(customDiscountNote) => set({ customDiscountNote })} />
           ) : null}
           <SwitchRow label="Penghuni akan keluar di akhir periode" value={f.willLeave} onChange={(willLeave) => set({ willLeave })} />
           <SwitchRow label="Catat pembayaran baru ini ke Keuangan" value={f.recordFinance} onChange={(recordFinance) => set({ recordFinance })} />
+          <Card style={{ gap: 8 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <P bold>Pengaturan denda keterlambatan</P>
+              <P muted size={11}>Mulai hr ke-{graceDays + 1}</P>
+            </Row>
+            <Chips<LateFeeMode>
+              value={f.lateMode}
+              onChange={(lateMode) =>
+                set({
+                  lateMode,
+                  lateDays: f.lateDays || String(editLateFeeSummary.chargeableDays > 0 ? editLateFeeSummary.chargeableDays : 1),
+                })
+              }
+              options={[
+                { value: 'auto', label: 'Otomatis' },
+                { value: 'manual', label: 'Manual' },
+                { value: 'none', label: 'Tanpa denda' },
+              ]}
+            />
+            {f.lateMode === 'manual' ? (
+              <>
+                <Chips<LateFeeRateKind>
+                  value={f.lateRateKind}
+                  onChange={(lateRateKind) =>
+                    set({
+                      lateRateKind,
+                      ...(lateRateKind === 'custom' && num(f.lateDailyRate) === 0
+                        ? { lateDailyRate: String(continueRate) }
+                        : {}),
+                    })
+                  }
+                  options={[
+                    { value: 'continue', label: `Lanjut ${formatRp(continueRate)}` },
+                    { value: 'leave', label: `Berhenti ${formatRp(leaveRate)}` },
+                    { value: 'custom', label: 'Bebas / Hari' },
+                  ]}
+                />
+                {f.lateRateKind === 'custom' ? (
+                  <Field
+                    label="Nominal denda / hari (Rp)"
+                    value={f.lateDailyRate}
+                    onChangeText={(lateDailyRate) => set({ lateDailyRate })}
+                    keyboardType="number-pad"
+                  />
+                ) : null}
+                <Field
+                  label="Jumlah hari denda"
+                  value={f.lateDays}
+                  onChangeText={(lateDays) => set({ lateDays })}
+                  keyboardType="number-pad"
+                />
+                <Field
+                  label="Catatan denda (opsional)"
+                  value={f.lateNote}
+                  onChangeText={(lateNote) => set({ lateNote })}
+                  placeholder="Misal: Keterlambatan pembayaran"
+                />
+              </>
+            ) : null}
+            <KeyVal
+              k={editLateFeeSummary.amount > 0 ? editLateFeeSummary.label : 'Denda keterlambatan'}
+              v={editLateFeeSummary.amount > 0 ? `+${formatRp(editLateFeeSummary.amount)}` : formatRp(0)}
+            />
+          </Card>
         </>
       ) : null}
       <Field label="Harga per bulan (Rp)" value={f.price} onChangeText={(price) => set({ price })} keyboardType="number-pad" />

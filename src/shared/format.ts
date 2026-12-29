@@ -64,6 +64,9 @@ export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
   tenantSelfPayEnabled: true,
   dokuEnabled: false,
   dokuEnv: 'sandbox',
+  paymentGraceDays: 7,
+  lateFeeContinuePerDay: 25000,
+  lateFeeLeavePerDay: 50000,
 };
 
 export interface PhotoItem {
@@ -86,28 +89,37 @@ export const PHOTOS: PhotoItem[] = [
   { src: '/assets/photos/photo-11.jpg', alt: 'Pagar gerbang aman dengan akses khusus penghuni', caption: 'Lingkungan aman khusus putri' },
 ];
 
-export const HOUSE_RULES: { title: string; body: string }[] = [
-  {
-    title: 'Pembayaran Tepat Waktu',
-    body: 'Pembayaran sewa dilakukan tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat 7 hari setelah mulai menempati kamar.',
-  },
-  {
-    title: 'Khusus 1 Orang per Kamar',
-    body: 'Setiap kamar khusus dihuni 1 orang tetap. Menginapkan tamu (khusus putri/keluarga perempuan) wajib izin pengelola terlebih dahulu.',
-  },
-  {
-    title: 'Aturan Bertamu & Lawan Jenis',
-    body: 'Tamu lawan jenis hanya diperbolehkan di area ruang tamu/teras depan (dilarang masuk ke area kamar) dan maksimal hingga pukul 21.00 WIB.',
-  },
-  {
-    title: 'Ketertiban, Kebersihan & Keamanan',
-    body: 'Menjaga kebersihan kamar serta fasilitas bersama (dapur, mesin cuci, jemuran), mengunci gerbang saat keluar/masuk, dan menjaga ketenangan lingkungan.',
-  },
-  {
-    title: 'Konfirmasi Perpanjangan / Keluar',
-    body: 'Mohon konfirmasi rencana perpanjangan paket atau rencana keluar minimal H-7 sebelum masa sewa berakhir agar kamar dapat didata dengan baik.',
-  },
-];
+export function getHouseRules(cfg?: {
+  paymentGraceDays?: number;
+  lateFeeContinuePerDay?: number;
+  lateFeeLeavePerDay?: number;
+}): { title: string; body: string }[] {
+  const grace = Math.max(1, Math.min(30, Number(cfg?.paymentGraceDays ?? 7) || 7));
+  const cont = Math.max(0, Math.round(Number(cfg?.lateFeeContinuePerDay ?? 25000)));
+  const leave = Math.max(0, Math.round(Number(cfg?.lateFeeLeavePerDay ?? 50000)));
+  return [
+    {
+      title: 'Pembayaran Tepat Waktu & Denda Keterlambatan',
+      body: `Pembayaran sewa dilakukan tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat ${grace} hari setelah mulai menempati kamar. Keterlambatan pembayaran mulai hari ke-${grace + 1} dikenakan denda ${formatRp(cont)}/hari (lanjut sewa) atau ${formatRp(leave)}/hari (rencana berhenti / overstay).`,
+    },
+    {
+      title: 'Khusus 1 Orang per Kamar',
+      body: 'Setiap kamar khusus dihuni 1 orang tetap. Menginapkan tamu (khusus putri/keluarga perempuan) wajib izin pengelola terlebih dahulu.',
+    },
+    {
+      title: 'Aturan Bertamu & Lawan Jenis',
+      body: 'Tamu lawan jenis hanya diperbolehkan di area ruang tamu/teras depan (dilarang masuk ke area kamar) dan maksimal hingga pukul 21.00 WIB.',
+    },
+    {
+      title: 'Ketertiban, Kebersihan & Keamanan',
+      body: 'Menjaga kebersihan kamar serta fasilitas bersama (dapur, mesin cuci, jemuran), mengunci gerbang saat keluar/masuk, dan menjaga ketenangan lingkungan.',
+    },
+    {
+      title: 'Konfirmasi Perpanjangan / Keluar',
+      body: 'Mohon konfirmasi rencana perpanjangan paket atau rencana keluar minimal H-7 sebelum masa sewa berakhir agar kamar dapat didata dengan baik.',
+    },
+  ];
+}
 
 const moneyFmt = new Intl.NumberFormat('id-ID', {
   style: 'currency',
@@ -140,6 +152,8 @@ const dateTimeFmt = new Intl.DateTimeFormat('id-ID', {
 export function formatRp(n: number | string | null | undefined): string {
   return moneyFmt.format(Math.round(Number(n) || 0));
 }
+
+export const HOUSE_RULES: { title: string; body: string }[] = getHouseRules();
 
 /** Symbol "±" (Sekitar) applies only while a room is still booked (Dipesan); occupied or empty rooms always use exact dates (Pasti). */
 export function resolveDatePrecision(status?: string | null): DatePrecision {
@@ -290,6 +304,17 @@ export function formatHoldLabel(mins: number): string {
   const m = Math.max(15, Number(mins) || 1440);
   if (m % 60 === 0) return `${m / 60} jam`;
   return `${m} menit`;
+}
+
+export function formatBankInfo(accounts: unknown[]): string {
+  return accounts.flatMap(item => {
+    if (!item || typeof item !== 'object') return [];
+    const account = item as Partial<BankAccount>;
+    const [name, code, number, holder] = [account.bankName, account.bankCode, account.accountNumber, account.accountHolder]
+      .map(value => String(value ?? '').replace(/\s+/g, ' ').trim());
+    if (!name || !number || !holder) return [];
+    return [`• ${name}${code ? ` (Kode ${code})` : ''}: ${number} a.n. ${holder}`];
+  }).join('\n');
 }
 
 export function getBankAccountsList(cfg?: Partial<PaymentConfig> | null): BankAccount[] {

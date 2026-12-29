@@ -376,17 +376,22 @@ export const GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
     id: 'tatatertib',
     label: 'Tata Tertib Penghuni (16 Poin)',
     zone: 'tenant',
-    build: ({ settings }) =>
+    build: ({ settings }) => {
+      const grace = Math.max(1, Math.min(30, Number(settings?.paymentGraceDays ?? 7) || 7));
+      const cont = Math.max(0, Math.round(Number(settings?.lateFeeContinuePerDay ?? 25000)));
+      const leave = Math.max(0, Math.round(Number(settings?.lateFeeLeavePerDay ?? 50000)));
+      return (
       `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
       `*PENGINGAT TATA TERTIB PENGHUNI GRIYA KOST PUTRI*\n` +
-      `• *Pembayaran:* Tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat *${settings?.paymentGraceDays || 7} hari* setelah mulai menempati kamar.\n` +
+      `• *Pembayaran & Denda:* Tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat *${grace} hari* setelah mulai menempati kamar. Mulai hari ke-${grace + 1} dikenakan denda *${formatRp(cont)}/hari* (lanjut sewa) atau *${formatRp(leave)}/hari* (rencana berhenti).\n` +
       `• *Gerbang:* Selalu tutup & kunci gerbang saat keluar/masuk (*pukul 21.00 WIB wajib dikunci*; jika gerbang barat tidak bisa dibuka, silakan lewat gerbang timur).\n` +
       `• *1 Kamar 1 Orang & Tamu:* Khusus 1 penghuni putri per kamar; *dilarang menerima tamu lawan jenis ke dalam kamar kost* (langsung ada konsekuensi tegas). Tamu/teman putri menginap wajib izin (*maks. 2 malam*).\n` +
       `• *Kebersihan & Sampah:* Jaga kebersihan kamar & dapur, jangan buang pembalut/tisu/sisa makanan ke toilet, buang sampah makanan tertutup ke lantai bawah. Pengambilan sampah setiap *Selasa pagi & Jumat pagi*.\n` +
       `• *Larangan & Kunci:* Dilarang merokok di kamar, dilarang narkoba/miras/senjata api/melanggar hukum, dilarang menduplikasi/meminjamkan kunci.\n\n` +
       `📄 *Dokumen Lengkap Tata Tertib (16 Poin PDF):*\n${settings?.rulesPdfUrl || DEFAULT_RULES_PDF}\n\n` +
       `🌐 Portal penghuni: ${getPortalLinksText(settings?.portalVercelUrl)}` +
-      CLOSING,
+      CLOSING
+      ); }
   },
   {
     id: 'rekening',

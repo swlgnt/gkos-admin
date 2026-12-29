@@ -21,15 +21,20 @@ function todayLabel() {
   return `${DAYS.at(d.getUTCDay())}, ${Number(iso.slice(8))} ${MONTHS.at(Number(iso.slice(5, 7)) - 1)} ${iso.slice(0, 4)}`;
 }
 
-function HeroStat({ n, label, dot }: { n: number; label: string; dot: string }) {
+function HeroStat({ n, label, dot, onPress }: { n: number; label: string; dot: string; onPress?: () => void }) {
   return (
-    <View style={hs.stat}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Lihat kamar ${label}`}
+      onPress={onPress}
+      style={({ pressed }) => [hs.stat, pressed && { opacity: 0.78 }]}
+    >
       <Text style={hs.statN}>{n}</Text>
       <View style={hs.statRow}>
         <View style={[hs.statDot, { backgroundColor: dot }]} />
         <Text style={hs.statL}>{label}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -83,9 +88,9 @@ export default function Today({
         </Row>
         <Text style={hs.email} numberOfLines={1}>Griya Kost Putri · {email}</Text>
         <View style={hs.stats}>
-          <HeroStat n={sum.empty} label="Kosong" dot="#E5E7EB" />
-          <HeroStat n={sum.booked} label="Dipesan" dot="#FBBF24" />
-          <HeroStat n={sum.occupied} label="Terisi" dot={colors.mint} />
+          <HeroStat n={sum.empty} label="Kosong" dot="#E5E7EB" onPress={() => router.push(resolveTabRoute('rooms', hidden, 'f=Kosong') as never)} />
+          <HeroStat n={sum.booked} label="Dipesan" dot="#FBBF24" onPress={() => router.push(resolveTabRoute('rooms', hidden, 'f=Dipesan') as never)} />
+          <HeroStat n={sum.occupied} label="Terisi" dot={colors.mint} onPress={() => router.push(resolveTabRoute('rooms', hidden, 'f=Terisi') as never)} />
         </View>
       </Hero>
 
@@ -203,7 +208,7 @@ const hs = StyleSheet.create({
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#6EE7B7' },
   syncText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   stats: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, gap: 4 },
+  stat: { flex: 1, minHeight: 44, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 12, gap: 4 },
   statN: { color: '#FFFFFF', fontSize: 24, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
   statRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statDot: { width: 6, height: 6, borderRadius: 3 },

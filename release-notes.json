@@ -1,9 +1,9 @@
 {
-  "version": "1.8.3",
-  "headline": "Atur pengingat pembayaran dari aplikasi admin",
+  "version": "1.8.4",
+  "headline": "Denda kamar tersinkron, jadwal kirim WA WIB & filter status kamar",
   "items": [
-    "Pilih tahap dan jam kirim WIB untuk WhatsApp, email, dan rekap Telegram admin.",
-    "Periksa daftar kamar dan nominal tagihan tanpa mengirim pesan.",
-    "Aktifkan jadwal harian atau kirim pengingat manual setelah konfirmasi. Pengaturan tersinkron dengan web admin."
+    "Denda bebas kini memakai nominal per hari x jumlah hari dan dihitung otomatis.",
+    "Simpan pengaturan denda langsung ke kamar agar sinkron dengan Kelola Kamar, Invoice, Bot, dan Web.",
+    "Pesan WA mendukung Jadwal Kirim WIB opsional, serta Ubah Kamar memakai rekonsiliasi keuangan periode berjalan."
   ]
 }

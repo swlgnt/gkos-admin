@@ -1,4 +1,4 @@
-import type { DepositMutationType, RoomRecord, TenantDepositRecord } from './types';
+import type { DepositMutationType, FinanceRecord, RoomRecord, TenantDepositRecord } from './types';
 
 export interface TenantDepositBalance {
   key: string;
@@ -171,4 +171,66 @@ export function attachRoomDepositBalances(
     const bal = summary.byRoom[r.number] || 0;
     return bal > 0 ? { ...r, depositBalance: bal } : { ...r, depositBalance: 0 };
   });
+}
+
+function shiftIsoDays(iso: string, days: number): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim().slice(0, 10));
+  if (!m) return '';
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + Math.round(days)));
+  return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : '';
+}
+
+export interface RoomFinanceReconciliation {
+  matchedTotal: number;
+  matchedCount: number;
+  suggestedDeposit: number;
+  excessAmount: number;
+  showBanner: boolean;
+  minDate: string;
+  maxDate: string;
+}
+
+export function computeRoomFinanceReconciliation(input: {
+  finances: Pick<FinanceRecord, 'type' | 'room' | 'category' | 'date' | 'amount'>[];
+  roomNumber: number;
+  periodStart: string;
+  periodEnd?: string;
+  currentDeposit: number;
+  netTotal: number;
+  graceDays?: number;
+}): RoomFinanceReconciliation {
+  const minDate = input.periodStart ? shiftIsoDays(input.periodStart, -10) : '';
+  const grace = Math.max(7, Math.round(Number(input.graceDays) || 7));
+  const maxDate = input.periodEnd ? shiftIsoDays(input.periodEnd, grace) : '';
+  let matchedTotal = 0;
+  let matchedCount = 0;
+
+  for (const f of input.finances || []) {
+    if (f.type !== 'Pemasukan') continue;
+    if (Number(f.room) !== Number(input.roomNumber)) continue;
+    if (!isRoomPaymentFinanceCategory(f.category)) continue;
+    const fDate = String(f.date || '').slice(0, 10);
+    if (minDate && fDate && fDate < minDate) continue;
+    if (maxDate && fDate && fDate > maxDate) continue;
+    const amt = Math.max(0, Math.round(Number(f.amount) || 0));
+    if (amt <= 0) continue;
+    matchedTotal += amt;
+    matchedCount += 1;
+  }
+
+  const safeDeposit = Math.max(0, Math.round(Number(input.currentDeposit) || 0));
+  const safeNetTotal = Math.max(0, Math.round(Number(input.netTotal) || 0));
+  const suggestedDeposit = safeNetTotal > 0 ? Math.min(matchedTotal, safeNetTotal) : matchedTotal;
+  const excessAmount = safeNetTotal > 0 && matchedTotal > safeNetTotal ? matchedTotal - safeNetTotal : 0;
+  const showBanner = Boolean(safeNetTotal > 0 && safeDeposit < safeNetTotal && suggestedDeposit > safeDeposit);
+
+  return {
+    matchedTotal,
+    matchedCount,
+    suggestedDeposit,
+    excessAmount,
+    showBanner,
+    minDate,
+    maxDate,
+  };
 }

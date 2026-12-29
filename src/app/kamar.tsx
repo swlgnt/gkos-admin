@@ -3,10 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Badge, Btn, C, Card, Chips, Empty, P, Row, Screen } from '../components/ui';
-import { billingOf, graceLabel, needsBilling, sortedRooms } from '../lib/derive';
+import { billingOf, docStateOf, graceLabel, needsBilling, sortedRooms } from '../lib/derive';
 import { useApp } from '../lib/store';
 import type { TabName } from '../lib/tabPrefs';
 import { useAppTheme } from '../lib/theme';
+import { calcLateFee } from '../shared/billing';
 import { fmtDate, formatRp, padRoom, resolveDatePrecision } from '../shared/format';
 
 type Filter = 'all' | 'Kosong' | 'Dipesan' | 'Terisi' | 'tagih' | 'paket';
@@ -31,8 +32,14 @@ export default function Kamar({
   const activeSales = (account?.settings?.roomSales || []).filter((s) => s.enabled);
 
   useEffect(() => {
-    if (params.f === 'tagih' || params.f === 'paket') setFilter(params.f);
+    if (params.f === 'tagih' || params.f === 'paket' || params.f === 'Kosong' || params.f === 'Dipesan' || params.f === 'Terisi' || params.f === 'all') {
+      setFilter(params.f);
+    }
   }, [params.f]);
+
+  const graceDays = Number(account?.settings?.paymentGraceDays ?? 7);
+  const continueRate = Number(account?.settings?.lateFeeContinuePerDay ?? 25000);
+  const leaveRate = Number(account?.settings?.lateFeeLeavePerDay ?? 50000);
 
   const all = sortedRooms(account);
   const rooms = useMemo(
@@ -121,6 +128,11 @@ export default function Kamar({
       {rooms.map((r) => {
         const b = billingOf(r);
         const g = graceLabel(r, account);
+        const ds = r.status !== 'Kosong' ? docStateOf(r, account) : null;
+        const estFee =
+          r.status !== 'Kosong'
+            ? calcLateFee(r, { graceDays, continuePerDay: continueRate, leavePerDay: leaveRate })
+            : null;
         const matchedRule = r.sale || activeSales.find((s) => s.rooms.includes(r.number));
         return (
           <Card key={r.number} onPress={() => router.push(`/room/${r.number}`)} style={rs.roomCard}>
@@ -144,9 +156,18 @@ export default function Kamar({
                   Sisa tagihan {formatRp(b.remaining)}
                 </P>
               ) : null}
-              {g || matchedRule || r.pendingPlanMonths || r.willLeave ? (
+              {g || (estFee && estFee.amount > 0) || (r.lateFeeConfig?.mode === 'none' && ds?.graceTier === 'overdue_max') || matchedRule || r.pendingPlanMonths || r.willLeave ? (
                 <Row style={{ flexWrap: 'wrap', gap: 6 }}>
                   {g ? <Badge text={g.text} tone={g.tone} /> : null}
+                  {estFee && estFee.amount > 0 ? (
+                    <Badge
+                      text={`${estFee.mode === 'manual' ? 'Denda Manual' : 'Denda'} ${formatRp(estFee.amount)}`}
+                      tone="rose"
+                    />
+                  ) : null}
+                  {estFee?.amount === 0 && r.lateFeeConfig?.mode === 'none' && ds?.graceTier === 'overdue_max' ? (
+                    <Badge text="Tanpa denda" tone="soft" />
+                  ) : null}
                   {matchedRule ? <Badge text={matchedRule.label || 'Promo Sale'} tone="amber" /> : null}
                   {r.pendingPlanMonths ? <Badge text={`Minta paket ${r.pendingPlanMonths} bln`} tone="violet" /> : null}
                   {r.willLeave ? <Badge text="Akan keluar" tone="soft" /> : null}

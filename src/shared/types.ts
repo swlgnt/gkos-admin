@@ -113,6 +113,7 @@ export interface RoomRecord extends PublicRoom {
   nextRenewalDiscount?: number;
   nextRenewalDiscountNote?: string;
   depositBalance?: number;
+  lateFeeConfig?: LateFeeInput | null;
 }
 
 export interface BankAccount {
@@ -180,6 +181,9 @@ export interface PaymentConfig {
   tenantSelfPayEnabled: boolean;
   dokuEnabled: boolean;
   dokuEnv: 'sandbox' | 'production' | string;
+  paymentGraceDays?: number;
+  lateFeeContinuePerDay?: number;
+  lateFeeLeavePerDay?: number;
   qris?: QrisConfig;
 }
 
@@ -325,6 +329,9 @@ export interface FinanceRecord {
   recordedBy?: string;
   account?: string;
   toAccount?: string;
+  syncRoomPayment?: boolean;
+  markRoomOccupied?: boolean;
+  forceSyncFullAmount?: boolean;
 }
 
 export interface AuditLogRecord {
