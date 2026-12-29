@@ -10,6 +10,8 @@ import { formatRp } from '../../shared/format';
 
 export default function More() {
   const { account, update, refresh } = useApp();
+  const reminders = account?.settings;
+  const reminderActive = reminders?.autoRemindActive ?? reminders?.autoRemindEnabled;
   const fbNew = (account?.feedbacks || []).filter((f) => f.status === 'Baru').length;
   const repairsOpen = (account?.repairs || []).filter((r) => r.status !== 'Selesai').length;
   const activeSales = (account?.settings?.roomSales || []).filter((s) => s.enabled).length;
@@ -139,6 +141,14 @@ export default function More() {
       <ListItem icon="calendar-outline" tone="violet" title="Kalender hunian" subtitle="Kapan kamar terisi, kosong, dan siapa yang keluar." onPress={() => router.push('/calendar')} />
 
       <H2>Pesan & pengumuman</H2>
+      <ListItem
+        icon="alarm-outline"
+        tone="amber"
+        title="Pengingat pembayaran"
+        subtitle="Atur WA, email dan rekap Telegram."
+        right={<Badge text={reminderActive ? `Aktif · ${String(reminders?.autoRemindHour ?? 9).padStart(2, '0')}:00` : 'Nonaktif'} tone={reminderActive ? 'green' : 'soft'} />}
+        onPress={() => router.push('/auto-remind')}
+      />
       <ListItem
         icon="logo-whatsapp"
         tone="green"

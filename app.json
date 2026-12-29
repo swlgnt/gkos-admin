@@ -3,7 +3,7 @@
     "name": "G Kost Admin",
     "slug": "gkos-admin",
     "scheme": "gkosadmin",
-    "version": "1.8.2",
+    "version": "1.8.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,6 +17,7 @@
         "ITSAppUsesNonExemptEncryption": false,
         "LSApplicationQueriesSchemes": [
           "altstore",
+          "sidestore",
           "whatsapp"
         ]
       }

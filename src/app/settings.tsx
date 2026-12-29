@@ -109,6 +109,8 @@ export default function Settings() {
 
   const currentSurfaceMeta = APP_SURFACE_STYLES.find((s) => s.id === surface);
   const webUi = account?.settings;
+  const reminderActive = webUi?.autoRemindActive ?? webUi?.autoRemindEnabled;
+  const channels = [webUi?.autoRemindWa !== false && 'WA', webUi?.autoRemindEmail !== false && 'Email', webUi?.autoRemindTg !== false && 'Telegram'].filter(Boolean);
   const qrisCfg = { ...DEFAULT_QRIS_CONFIG, ...(account?.settings?.qris || {}) };
   const hasQrisPayload = Boolean(qrisCfg.staticPayload?.trim());
 
@@ -301,6 +303,16 @@ export default function Settings() {
         <P muted size={12}>
           Unggah &amp; pindai gambar QRIS statis awal cukup dilakukan 1x di Panel Admin Web.
         </P>
+      </Card>
+
+      <H2>Pengingat otomatis pembayaran</H2>
+      <Card style={{ gap: 10 }}>
+        <Row style={{ flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
+          <Badge text={reminderActive ? 'Aktif' : 'Nonaktif'} tone={reminderActive ? 'green' : 'soft'} />
+          <P bold>{String(webUi?.autoRemindHour ?? 9).padStart(2, '0')}:00 WIB</P>
+        </Row>
+        <P muted>{channels.join(' / ') || 'Belum ada saluran aktif'}</P>
+        <Btn icon="alarm-outline" title="Atur pengingat otomatis" onPress={() => router.push('/auto-remind')} />
       </Card>
 
       <H2>Tab di bawah</H2>
