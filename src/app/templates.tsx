@@ -22,6 +22,8 @@ import {
   buildPostCheckoutAccessWaMessage,
   buildRoomTransferWaMessage,
   buildTenantLoginGuideWaMessage,
+  getGroupTemplateKey,
+  getWaMessageTemplateOverride,
   GROUP_SHORTCUT_TEMPLATES,
 } from '../shared/waTemplates';
 
@@ -197,6 +199,36 @@ export default function Templates({
     target === 'admin' ||
     (personalKind === 'kamar' && Boolean(room?.phone)) ||
     (personalKind === 'pesanan' && Boolean(order?.phone));
+
+  const activeTemplateKey = useMemo(() => {
+    if ((target === 'tenant' || target === 'admin') && selectedGroupTpl) {
+      return getGroupTemplateKey(selectedGroupTpl.zone, selectedGroupTpl.id);
+    }
+    if (personalKind === 'kamar' && room) {
+      if (roomTpl === 'rencana') return 'personal_rencana';
+      if (roomTpl === 'denda') return 'personal_denda';
+      if (roomTpl === 'pindah') return 'personal_pindah';
+      if (roomTpl === 'pasca_keluar') return 'personal_pasca_keluar';
+      if (roomTpl === 'login_portal') return 'personal_login_portal';
+      const ds = docStateOf(room, account);
+      const effMode =
+        roomTpl === 'receipt' || (roomTpl === 'renewal' && room.willLeave)
+          ? 'receipt'
+          : !room.willLeave && (roomTpl === 'renewal' || ds.isPaid)
+            ? 'renewal'
+            : 'invoice';
+      return effMode === 'receipt' ? 'personal_receipt' : effMode === 'renewal' ? 'personal_renewal' : 'personal_invoice';
+    }
+    if (personalKind === 'pesanan' && order) {
+      return order.status === 'WAITING_VERIFICATION' ? 'personal_order_verify' : 'personal_order_transfer';
+    }
+    if (personalKind === 'umum' && umum === 'penipuan') {
+      return 'personal_penipuan';
+    }
+    return '';
+  }, [target, selectedGroupTpl, personalKind, room, roomTpl, account, order, umum]);
+
+  const hasGlobalOverride = Boolean(activeTemplateKey && getWaMessageTemplateOverride(settings, activeTemplateKey));
 
   const manualText = useMemo(
     () =>
@@ -492,8 +524,11 @@ export default function Templates({
         </>
       )}
 
-      <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Badge text={editing ? 'Mode edit' : 'Mode baca'} tone={editing ? 'amber' : 'soft'} />
+      <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Badge text={editing ? 'Mode edit' : 'Mode baca'} tone={editing ? 'amber' : 'soft'} />
+          {hasGlobalOverride ? <Badge text="Template kustom" tone="green" /> : null}
+        </Row>
         <Badge text={`${msg.length} karakter`} tone="soft" />
       </Row>
       {editing ? (

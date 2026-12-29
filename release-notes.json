@@ -1,9 +1,8 @@
 {
-  "version": "1.8.4",
-  "headline": "Denda kamar tersinkron, jadwal kirim WA WIB & filter status kamar",
+  "version": "1.8.5",
+  "headline": "Template pesan WA kustom global untuk Personal, Grup Penghuni & Grup Admin",
   "items": [
-    "Denda bebas kini memakai nominal per hari x jumlah hari dan dihitung otomatis.",
-    "Simpan pengaturan denda langsung ke kamar agar sinkron dengan Kelola Kamar, Invoice, Bot, dan Web.",
-    "Pesan WA mendukung Jadwal Kirim WIB opsional, serta Ubah Kamar memakai rekonsiliasi keuangan periode berjalan."
+    "Template pesan WA yang diubah di web Pengaturan -> Bot & Otomasi otomatis berlaku global di tab Pesan WA dan Detail Kamar/Pesanan.",
+    "Mendukung variabel dinamis (nama, nomor kamar, tagihan, denda, invoice pesanan, data live grup) dan rumus hitung otomatis."
   ]
 }

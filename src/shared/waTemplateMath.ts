@@ -294,6 +294,8 @@ export interface WaTemplateRenderContext {
   liveData?: string;
   commandList?: string;
   todayOverride?: string;
+  extraVars?: Record<string, string | undefined>;
+  extraNums?: Record<string, number | undefined>;
 }
 
 function readSettingsValue(
@@ -491,6 +493,7 @@ export function buildWaTemplateContext(
     link_pdf: ctx.docUrl || '-',
     daftar_perintah: ctx.commandList || ctx.liveData || '',
     data_live: ctx.liveData || '',
+    hari_mulai_denda: String(graceDays + 1),
   };
 
   const numVars: Record<string, number> = {
@@ -514,6 +517,17 @@ export function buildWaTemplateContext(
     total_plus_denda: totalPlusDenda,
     mgm_reward_nominal: mgmRewardNumeric,
   };
+
+  if (ctx.extraVars) {
+    for (const [k, v] of Object.entries(ctx.extraVars)) {
+      if (v !== undefined) textVars[k.toLowerCase()] = String(v);
+    }
+  }
+  if (ctx.extraNums) {
+    for (const [k, v] of Object.entries(ctx.extraNums)) {
+      if (typeof v === 'number' && Number.isFinite(v)) numVars[k.toLowerCase()] = v;
+    }
+  }
 
   return { textVars, numVars };
 }

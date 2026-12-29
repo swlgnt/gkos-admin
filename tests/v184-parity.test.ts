@@ -63,8 +63,8 @@ test('App Admin v1.8.4 screens wire synced denda, WIB scheduling, status filters
   }
   assert.ok(kamar.includes('calcLateFee('));
 
-  assert.equal(JSON.parse(read('app.json')).expo.version, '1.8.4');
-  assert.equal(JSON.parse(read('release-notes.json')).version, '1.8.4');
+  assert.match(JSON.parse(read('app.json')).expo.version, /^1\.8\.[4-9]/);
+  assert.match(JSON.parse(read('release-notes.json')).version, /^1\.8\.[4-9]/);
 
   for (const file of [
     'src/app/room/[number].tsx',

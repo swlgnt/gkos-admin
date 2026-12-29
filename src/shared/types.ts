@@ -484,6 +484,7 @@ export interface AdminSettings
   flashPromo?: FlashPromoConfig;
   mudikTerms?: MudikTermsConfig;
   waCustomCommands?: WaCustomCommand[];
+  waMessageTemplates?: Record<string, string>;
   updatedAt?: string;
   updatedBy?: string;
 }
