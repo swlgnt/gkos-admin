@@ -644,17 +644,22 @@ test('v1.8.0 tenantSync helpers, calcLateFee rules (3A/4A), doc_tokens codec, an
   assert.equal(evaluatePostCheckoutWindow(marked, '2027-01-01')?.expired, false);
   assert.equal(evaluatePostCheckoutWindow(marked, '2027-01-02')?.expired, true);
 
-  // Late fee rules (3A: day 8 = 1 day fine; 4A: leave uses 50k/day starting day 8)
-  const lateRoom = room(2, { start: '2026-11-01', end: '2026-12-01', deposit: 0 });
+  // Late fee rules (continue: day 8 = 1 day fine; leave: 50k/day starting day 1 of grace)
+  const lateRoom = room(2, { start: '2026-11-01', end: '2026-12-01', deposit: 700000 });
   assert.equal(calcLateFee(lateRoom, { graceDays: 7 }, '2026-12-08').amount, 0);
   const contDay8 = calcLateFee(lateRoom, { graceDays: 7 }, '2026-12-09');
   assert.equal(contDay8.chargeableDays, 1);
   assert.equal(contDay8.amount, 25000);
   assert.equal(contDay8.isOverstayOnly, false);
 
+  const leaveDay1 = calcLateFee({ ...lateRoom, willLeave: true, deposit: 700000 }, { graceDays: 7 }, '2026-12-02');
+  assert.equal(leaveDay1.chargeableDays, 1);
+  assert.equal(leaveDay1.amount, 50000);
+  assert.equal(leaveDay1.isOverstayOnly, true);
+
   const leaveDay9 = calcLateFee({ ...lateRoom, willLeave: true, deposit: 700000 }, { graceDays: 7 }, '2026-12-10');
-  assert.equal(leaveDay9.chargeableDays, 2);
-  assert.equal(leaveDay9.amount, 100000);
+  assert.equal(leaveDay9.chargeableDays, 9);
+  assert.equal(leaveDay9.amount, 450000);
   assert.equal(leaveDay9.isOverstayOnly, true);
 
   const manualCustom = calcLateFee(lateRoom, { input: { mode: 'manual', rateKind: 'custom', customAmount: 40000, note: 'Kesepakatan' } }, '2026-12-05');
@@ -680,7 +685,7 @@ test('v1.8.0 tenantSync helpers, calcLateFee rules (3A/4A), doc_tokens codec, an
   assert.ok(waWithFine.includes('25.000'));
   const waOverstay = buildAdminTenantWaMessage({ ...lateRoom, willLeave: true, deposit: 700000 }, 'Ani', 'renewal', undefined, '', undefined, true, false, leaveDay9);
   assert.ok(waOverstay.includes('Biaya Overstay / Denda Keterlambatan'));
-  assert.ok(waOverstay.includes('100.000'));
+  assert.ok(waOverstay.includes('450.000'));
 
   const root = path.resolve(__dirname, '..');
   assert.ok(fs.readFileSync(path.join(root, 'src/app/users.tsx'), 'utf8').includes('syncRoomTenantsToUsers'));

@@ -555,7 +555,7 @@ function buildAdminLiveGroupData(id: string, ctx: GroupTemplateContext): string 
         .map((r) => ({ r, lf: calcLateFee(r, { graceDays, continuePerDay, leavePerDay }) }))
         .filter((x) => x.lf.amount > 0);
       if (!items.length) {
-        return `Saat ini tidak ada kamar yang melewati hari ke-${graceDays + 1} / terkena denda.`;
+        return 'Saat ini tidak ada kamar yang terkena denda keterlambatan atau biaya overstay.';
       }
       const total = items.reduce((s, x) => s + x.lf.amount, 0);
       const lines = items.map(
@@ -704,7 +704,7 @@ const BASE_GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
       return (
       `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
       `*PENGINGAT TATA TERTIB PENGHUNI GRIYA KOST PUTRI*\n` +
-      `• *Pembayaran & Denda:* Tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat *${grace} hari* setelah mulai menempati kamar. Mulai hari ke-${grace + 1} dikenakan denda *${formatRp(cont)}/hari* (lanjut sewa) atau *${formatRp(leave)}/hari* (rencana berhenti).\n` +
+      `• *Pembayaran & Denda:* Tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat *${grace} hari* (masa tenggang khusus lanjut sewa). Lanjut sewa mulai hari ke-${grace + 1} dikenakan denda *${formatRp(cont)}/hari* dan hari pertama bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar). Jika berhenti/keluar, biaya harian overstay *${formatRp(leave)}/hari* dihitung mulai hari ke-1 tenggang sampai tanggal keluar.\n` +
       `• *Gerbang:* Selalu tutup & kunci gerbang saat keluar/masuk (*pukul 21.00 WIB wajib dikunci*; jika gerbang barat tidak bisa dibuka, silakan lewat gerbang timur).\n` +
       `• *1 Kamar 1 Orang & Tamu:* Khusus 1 penghuni putri per kamar; *dilarang menerima tamu lawan jenis ke dalam kamar kost* (langsung ada konsekuensi tegas). Tamu/teman putri menginap wajib izin (*maks. 2 malam*).\n` +
       `• *Kebersihan & Sampah:* Jaga kebersihan kamar & dapur, jangan buang pembalut/tisu/sisa makanan ke toilet, buang sampah makanan tertutup ke lantai bawah. Pengambilan sampah setiap *Selasa pagi & Jumat pagi*.\n` +
@@ -863,9 +863,9 @@ const BASE_GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
         `Halo Kak penghuni *${BRAND_FULL} (${BRAND_SHORT})* 👋\n\n` +
           `⏰ *PENGINGAT ATURAN DENDA KETERLAMBATAN & OVERSTAY*\n` +
           `Sesuai tata tertib kost kita:\n` +
-          `• *Masa tenggang gratis:* ${grace} hari setelah tanggal habis masa sewa.\n` +
-          `• *Mulai hari ke-${grace + 1} (tetap lanjut sewa):* denda keterlambatan *${formatRp(contRate)}/hari*.\n` +
-          `• *Mulai hari ke-${grace + 1} (rencana berhenti / keluar):* biaya harian overstay *${formatRp(leaveRate)}/hari*.\n\n` +
+          `• *Masa tenggang gratis (khusus lanjut sewa):* ${grace} hari setelah tanggal habis masa sewa.\n` +
+          `• *Mulai hari ke-${grace + 1} (tetap lanjut sewa):* denda keterlambatan *${formatRp(contRate)}/hari*. Hari pertama sewa bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar).\n` +
+          `• *Mulai hari ke-1 masa tenggang (rencana berhenti / keluar):* biaya harian overstay *${formatRp(leaveRate)}/hari* dihitung sejak hari pertama tenggang sampai tanggal keluar.\n\n` +
           `Mohon konfirmasi lebih awal jika ada kendala jadwal pembayaran atau rencana keluar ya Kak.` +
           CLOSING,
         settings?.whatsapp
@@ -1038,7 +1038,7 @@ const BASE_GROUP_SHORTCUT_TEMPLATES: GroupShortcutTemplate[] = [
         .map((r) => ({ r, lf: calcLateFee(r, { graceDays, continuePerDay, leavePerDay }) }))
         .filter((x) => x.lf.amount > 0);
       if (!items.length) {
-        return `✅ *REKAP DENDA / OVERSTAY ${BRAND_SHORT.toUpperCase()}*\n\nSaat ini tidak ada kamar yang melewati hari ke-${graceDays + 1} / terkena denda.` + CLOSING;
+        return `✅ *REKAP DENDA / OVERSTAY ${BRAND_SHORT.toUpperCase()}*\n\nSaat ini tidak ada kamar yang terkena denda keterlambatan atau biaya overstay.` + CLOSING;
       }
       const total = items.reduce((s, x) => s + x.lf.amount, 0);
       const lines = items.map(
@@ -1133,6 +1133,10 @@ export function buildLateFeeWaMessage(
   const portal = getPortalLinksText(settings?.portalVercelUrl || DEFAULT_PORTAL_VERCEL);
   const banks = buildBankListWaText(settings);
   const fraud = buildAntiFraudWaNote(settings);
+  const dayBreakdown =
+    lf.rateKind === 'leave' || r.willLeave
+      ? `biaya overstay sejak hari ke-1: *${lf.chargeableDays} hr*`
+      : `bebas ${graceDays} hr, kena denda *${lf.chargeableDays} hr*`;
   const override = getWaMessageTemplateOverride(settings, 'personal_denda');
   if (override) {
     const rendered = renderWaTemplate(override, settings, {
@@ -1149,6 +1153,7 @@ export function buildLateFeeWaMessage(
         total_bayar_aktif: formatRp(totalPay),
         status_rencana_denda: r.willLeave ? 'berhenti' : 'lanjut sewa',
         tgl_habis_sewa: fmtDate(r.end, 'Pasti'),
+        rincian_hari_denda: dayBreakdown,
       },
       extraNums: {
         tagihan_pokok: Math.round(basePay),
@@ -1161,7 +1166,7 @@ export function buildLateFeeWaMessage(
     `${sapa} 😊\n\n` +
     `Mengingatkan rincian *${lf.isOverstayOnly ? 'Biaya Overstay / Keluar' : 'Denda Keterlambatan Sewa'}* untuk *Kamar ${padRoom(r.number)}* (${BRAND_FULL}):\n` +
     `• Habis masa sewa: ${fmtDate(r.end, 'Pasti')}\n` +
-    `• Lewat jatuh tempo: *${lf.daysLateTotal} hari* (bebas ${graceDays} hr, kena denda *${lf.chargeableDays} hr*)\n` +
+    `• Lewat jatuh tempo: *${lf.daysLateTotal} hari* (${dayBreakdown})\n` +
     `• Tarif denda (${r.willLeave ? 'berhenti' : 'lanjut sewa'}): ${formatRp(lf.dailyRate)}/hari\n` +
     `• Nominal denda: *${formatRp(lf.amount)}*\n` +
     (!lf.isOverstayOnly && basePay > 0 ? `• Tagihan sewa pokok: ${formatRp(basePay)}\n` : '') +
@@ -1408,7 +1413,7 @@ export const WA_MESSAGE_TEMPLATE_CATALOG: WaMessageTemplateDef[] = [
     usesBotFooter: true,
     recommendedVars: [
       '{{sapa}}', '{{nama_kos}}', '{{nomor_kamar}}', '{{label_denda}}',
-      '{{tgl_habis_sewa}}', '{{hari_telat}}', '{{batas_bayar_hari}}', '{{hari_kena_denda}}',
+      '{{tgl_habis_sewa}}', '{{hari_telat}}', '{{rincian_hari_denda}}', '{{batas_bayar_hari}}', '{{hari_kena_denda}}',
       '{{status_rencana_denda}}', '{{tarif_denda_aktif}}', '{{denda_nominal}}',
       '{{tagihan_pokok}}', '{{total_bayar_aktif}}', '{{rekening_wa}}', '{{anti_penipuan}}', '{{link_portal}}',
     ],
@@ -1416,7 +1421,7 @@ export const WA_MESSAGE_TEMPLATE_CATALOG: WaMessageTemplateDef[] = [
       `{{sapa}} 😊\n\n` +
       `Mengingatkan rincian *{{label_denda}}* untuk *Kamar {{nomor_kamar}}* ({{nama_kos}}):\n` +
       `• Habis masa sewa: {{tgl_habis_sewa}}\n` +
-      `• Lewat jatuh tempo: *{{hari_telat}}* (bebas {{batas_bayar_hari}}, kena denda *{{hari_kena_denda}}*)\n` +
+      `• Lewat jatuh tempo: *{{hari_telat}}* ({{rincian_hari_denda}})\n` +
       `• Tarif denda ({{status_rencana_denda}}): {{tarif_denda_aktif}}/hari\n` +
       `• Nominal denda: *{{denda_nominal}}*\n` +
       `• Tagihan sewa pokok: {{tagihan_pokok}}\n` +
@@ -1581,7 +1586,7 @@ export const WA_MESSAGE_TEMPLATE_CATALOG: WaMessageTemplateDef[] = [
     defaultTemplate:
       `Halo Kak penghuni *{{nama_kos}}* 👋\n\n` +
       `*PENGINGAT TATA TERTIB PENGHUNI GRIYA KOST PUTRI*\n` +
-      `• *Pembayaran & Denda:* Tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat *{{batas_bayar_hari}}* setelah mulai menempati kamar. Mulai hari ke-{{hari_mulai_denda}} dikenakan denda *{{tarif_denda_lanjut}}/hari* (lanjut sewa) atau *{{tarif_denda_berhenti}}/hari* (rencana berhenti).\n` +
+      `• *Pembayaran & Denda:* Tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat *{{batas_bayar_hari}}* (masa tenggang khusus lanjut sewa). Lanjut sewa mulai hari ke-{{hari_mulai_denda}} dikenakan denda *{{tarif_denda_lanjut}}/hari* dan hari pertama bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar). Jika berhenti/keluar, biaya harian overstay *{{tarif_denda_berhenti}}/hari* dihitung mulai hari ke-1 tenggang sampai tanggal keluar.\n` +
       `• *Gerbang:* Selalu tutup & kunci gerbang saat keluar/masuk (*pukul 21.00 WIB wajib dikunci*; jika gerbang barat tidak bisa dibuka, silakan lewat gerbang timur).\n` +
       `• *1 Kamar 1 Orang & Tamu:* Khusus 1 penghuni putri per kamar; *dilarang menerima tamu lawan jenis ke dalam kamar kost* (langsung ada konsekuensi tegas). Tamu/teman putri menginap wajib izin (*maks. 2 malam*).\n` +
       `• *Kebersihan & Sampah:* Jaga kebersihan kamar & dapur, jangan buang pembalut/tisu/sisa makanan ke toilet, buang sampah makanan tertutup ke lantai bawah. Pengambilan sampah setiap *Selasa pagi & Jumat pagi*.\n` +
@@ -1718,9 +1723,9 @@ export const WA_MESSAGE_TEMPLATE_CATALOG: WaMessageTemplateDef[] = [
       `Halo Kak penghuni *{{nama_kos}}* 👋\n\n` +
       `⏰ *PENGINGAT ATURAN DENDA KETERLAMBATAN & OVERSTAY*\n` +
       `Sesuai tata tertib kost kita:\n` +
-      `• *Masa tenggang gratis:* {{batas_bayar_hari}} setelah tanggal habis masa sewa.\n` +
-      `• *Mulai hari ke-{{hari_mulai_denda}} (tetap lanjut sewa):* denda keterlambatan *{{tarif_denda_lanjut}}/hari*.\n` +
-      `• *Mulai hari ke-{{hari_mulai_denda}} (rencana berhenti / keluar):* biaya harian overstay *{{tarif_denda_berhenti}}/hari*.\n\n` +
+      `• *Masa tenggang gratis (khusus lanjut sewa):* {{batas_bayar_hari}} setelah tanggal habis masa sewa.\n` +
+      `• *Mulai hari ke-{{hari_mulai_denda}} (tetap lanjut sewa):* denda keterlambatan *{{tarif_denda_lanjut}}/hari*. Hari pertama sewa bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar).\n` +
+      `• *Mulai hari ke-1 masa tenggang (rencana berhenti / keluar):* biaya harian overstay *{{tarif_denda_berhenti}}/hari* dihitung sejak hari pertama tenggang sampai tanggal keluar.\n\n` +
       `Mohon konfirmasi lebih awal jika ada kendala jadwal pembayaran atau rencana keluar ya Kak.\n\nTerimakasih 🙏 😊`,
   },
   {

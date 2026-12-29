@@ -483,6 +483,27 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
           <Field label="No. WhatsApp" value={f.phone} onChangeText={(phone) => set({ phone })} keyboardType="phone-pad" />
           <Field label="Email" value={f.email} onChangeText={(email) => set({ email })} autoCapitalize="none" keyboardType="email-address" />
           <Field label="Tanggal masuk (YYYY-MM-DD)" value={f.start} onChangeText={(start) => set({ start })} />
+          {r.status !== 'Kosong' && r.end ? (
+            <Card style={{ gap: 6 }}>
+              <P muted size={12}>
+                Lanjut sewa mengikuti tanggal habis bulan sebelumnya ({fmtDate(r.end, 'Pasti')}), bukan tanggal pembayaran.
+              </P>
+              <Btn
+                small
+                tone="quiet"
+                title={`Perpanjang dari tgl selesai (${fmtDate(r.end, 'Pasti')})`}
+                onPress={() =>
+                  set({
+                    status: 'Terisi',
+                    start: r.end,
+                    deposit: '0',
+                    willLeave: false,
+                    lateMode: 'auto',
+                  })
+                }
+              />
+            </Card>
+          ) : null}
           <Field label="Lama sewa (bulan)" value={f.months} onChangeText={(months) => set({ months })} keyboardType="number-pad" />
           <Card style={{ gap: 4 }}>
             <KeyVal
@@ -518,7 +539,7 @@ function EditRoom({ r, onDone }: { r: RoomRecord; onDone: () => void }) {
           <Card style={{ gap: 8 }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <P bold>Pengaturan denda keterlambatan</P>
-              <P muted size={11}>Mulai hr ke-{graceDays + 1}</P>
+              <P muted size={11}>{f.willLeave ? 'Mulai hr ke-1 (keluar)' : `Mulai hr ke-${graceDays + 1}`}</P>
             </Row>
             <Chips<LateFeeMode>
               value={f.lateMode}

@@ -100,7 +100,7 @@ export function getHouseRules(cfg?: {
   return [
     {
       title: 'Pembayaran Tepat Waktu & Denda Keterlambatan',
-      body: `Pembayaran sewa dilakukan tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat ${grace} hari setelah mulai menempati kamar. Keterlambatan pembayaran mulai hari ke-${grace + 1} dikenakan denda ${formatRp(cont)}/hari (lanjut sewa) atau ${formatRp(leave)}/hari (rencana berhenti / overstay).`,
+      body: `Pembayaran sewa dilakukan tepat waktu sesuai kesepakatan tanggal keluar-masuk Griya Kost Putri, atau paling lambat ${grace} hari setelah habis masa sewa (masa tenggang khusus lanjut sewa). Jika lanjut sewa, keterlambatan mulai hari ke-${grace + 1} dikenakan denda ${formatRp(cont)}/hari dan hari pertama bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar). Jika berencana berhenti/keluar, biaya harian overstay ${formatRp(leave)}/hari dihitung mulai hari ke-1 masa tenggang hingga tanggal keluar.`,
     },
     {
       title: 'Khusus 1 Orang per Kamar',
@@ -399,7 +399,7 @@ export const DEFAULT_WA_BUILTIN_COMMANDS: WaCustomCommand[] = [
     zone: 'all',
     reply:
       '{{pembuka}}\n\n📜 *Tata Tertib {{nama_kos}}*\n\n' +
-      '1. *Pembayaran Tepat Waktu:* Sesuai kesepakatan tanggal masuk atau maksimal {{batas_bayar_hari}} setelah menempati kamar. Mulai hari ke-8 dikenakan denda {{tarif_denda_lanjut}}/hari (lanjut sewa) atau {{tarif_denda_berhenti}}/hari (rencana berhenti).\n' +
+      '1. *Pembayaran Tepat Waktu:* Sesuai kesepakatan tanggal masuk atau maksimal {{batas_bayar_hari}} (masa tenggang khusus lanjut sewa). Lanjut sewa lewat hari ke-{{hari_mulai_denda}} dikenakan denda {{tarif_denda_lanjut}}/hari dan awal bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar). Jika berhenti/keluar, biaya overstay {{tarif_denda_berhenti}}/hari dihitung mulai hari ke-1 tenggang sampai keluar.\n' +
       '2. *Gerbang & Keamanan:* Selalu kunci gerbang saat keluar/masuk (*pukul 21.00 WIB wajib dikunci*).\n' +
       '3. *1 Kamar 1 Penghuni:* Khusus putri; menginapkan tamu wajib izin pengelola.\n' +
       '4. *Tamu Lawan Jenis:* Hanya di ruang tamu/teras depan maksimal pukul 21.00 WIB.\n' +
@@ -426,9 +426,9 @@ export const DEFAULT_WA_BUILTIN_COMMANDS: WaCustomCommand[] = [
     zone: 'all',
     reply:
       '{{pembuka}}\n\n⏰ *Info Denda Keterlambatan {{nama_kos}}*\n' +
-      '• Masa tenggang gratis: *{{batas_bayar_hari}}* setelah tanggal habis masa sewa.\n' +
-      '• Mulai hari ke-8 (lanjut sewa): *{{tarif_denda_lanjut}}/hari*\n' +
-      '• Mulai hari ke-8 (rencana berhenti / overstay): *{{tarif_denda_berhenti}}/hari*\n\n' +
+      '• Masa tenggang gratis (khusus lanjut sewa): *{{batas_bayar_hari}}* setelah tanggal habis masa sewa.\n' +
+      '• Lanjut sewa (mulai hari ke-{{hari_mulai_denda}}): denda *{{tarif_denda_lanjut}}/hari*; awal sewa bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (tidak mengikuti tanggal bayar).\n' +
+      '• Rencana berhenti / keluar (mulai hari ke-1 tenggang): biaya harian overstay *{{tarif_denda_berhenti}}/hari* dihitung sejak hari pertama tenggang sampai tanggal keluar.\n\n' +
       '{{data_live}}\n\n{{penutup}}',
     showInHelp: true,
     enabled: true,

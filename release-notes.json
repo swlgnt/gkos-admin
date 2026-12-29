@@ -1,8 +1,9 @@
 {
-  "version": "1.8.5",
-  "headline": "Template pesan WA kustom global untuk Personal, Grup Penghuni & Grup Admin",
+  "version": "1.8.6",
+  "headline": "Revisi aturan overstay keluar (mulai hari ke-1) & perpanjangan lanjut sewa",
   "items": [
-    "Template pesan WA yang diubah di web Pengaturan -> Bot & Otomasi otomatis berlaku global di tab Pesan WA dan Detail Kamar/Pesanan.",
-    "Mendukung variabel dinamis (nama, nomor kamar, tagihan, denda, invoice pesanan, data live grup) dan rumus hitung otomatis."
+    "Biaya harian overstay bagi penghuni berhenti/keluar kini dihitung otomatis mulai hari ke-1 masa tenggang hingga keluar.",
+    "Denda lanjut sewa tetap memiliki masa tenggang 7 hari (mulai hari ke-8), dan awal bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (bukan tanggal bayar).",
+    "Tambah tombol bantu Perpanjang dari tgl selesai di Ubah Kamar."
   ]
 }

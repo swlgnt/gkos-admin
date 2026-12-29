@@ -235,8 +235,11 @@ export function computeRoomDocState(
   const graceDays = Math.max(1, Math.min(30, Number(graceDaysRaw) || 7));
   const today = todayOverride || todayWibIso();
   const renewalMonths = Math.max(1, Number(r.approvedRenewalMonths || r.months || 1));
-  const renewalStart = r.end || r.due || today;
-  const renewalEnd = addMonthsIso(renewalStart, renewalMonths);
+  const { start: renewalStart, end: renewalEnd } = computeRenewalPeriod(
+    r.end || r.due || '',
+    renewalMonths,
+    today
+  );
   const renewalBilling = calcBilling(
     r.number,
     r.price,
@@ -317,6 +320,22 @@ export interface ResolvedRoomPeriod {
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Computes the continuing lease renewal period anchored strictly to the previous period end date
+ * (`Opsi A`), so late payments never shift the monthly due day forward.
+ */
+export function computeRenewalPeriod(
+  prevEndIso: string,
+  months: number,
+  fallbackIso = todayWibIso()
+): { start: string; end: string; months: number } {
+  const m = Math.max(1, Math.min(24, Math.round(Number(months) || 1)));
+  const cleanEnd = String(prevEndIso || '').trim().slice(0, 10);
+  const start = ISO_DATE_RE.test(cleanEnd) ? cleanEnd : String(fallbackIso || todayWibIso()).slice(0, 10);
+  const end = addMonthsIso(start, m);
+  return { start, end, months: m };
+}
 
 /**
  * Resolves canonical room lease dates when saving a room.
@@ -421,9 +440,6 @@ export function calcLateFee(
   const continuePerDay = Math.max(0, Math.round(Number(opts?.continuePerDay ?? DEFAULT_LATE_FEE_CONTINUE)));
   const leavePerDay = Math.max(0, Math.round(Number(opts?.leavePerDay ?? DEFAULT_LATE_FEE_LEAVE)));
   const today = String(todayOverride || todayWibIso()).slice(0, 10);
-  const anchorDate = String(room.end || room.due || '').slice(0, 10);
-  const rawDaysAfterEnd = room.status !== 'Kosong' && anchorDate ? diffIsoDays(anchorDate, today) : null;
-  const daysLateTotal = rawDaysAfterEnd !== null && rawDaysAfterEnd > 0 ? rawDaysAfterEnd : 0;
 
   const billing = calcBilling(
     room.number,
@@ -438,6 +454,13 @@ export function calcLateFee(
     opts?.isPaidOverride !== undefined
       ? opts.isPaidOverride
       : room.status !== 'Kosong' && billing.remaining === 0 && billing.netTotal > 0;
+
+  const anchorDate =
+    room.willLeave && !isPaid && Math.round(Number(room.deposit) || 0) === 0 && room.start
+      ? String(room.start).slice(0, 10)
+      : String(room.end || room.due || '').slice(0, 10);
+  const rawDaysAfterEnd = room.status !== 'Kosong' && anchorDate ? diffIsoDays(anchorDate, today) : null;
+  const daysLateTotal = rawDaysAfterEnd !== null && rawDaysAfterEnd > 0 ? rawDaysAfterEnd : 0;
 
   const effectiveInput = opts?.input !== undefined ? opts.input : (room.lateFeeConfig ?? null);
   const mode = effectiveInput?.mode || 'auto';
@@ -479,8 +502,15 @@ export function calcLateFee(
       amount = chargeableDays * dailyRate;
     }
   } else {
-    // Auto mode (rules 3A & 4A): days 1..graceDays are free; starting day (graceDays + 1), charge per day past grace.
-    chargeableDays = daysLateTotal > graceDays ? daysLateTotal - graceDays : 0;
+    // Auto mode:
+    // - Lanjut sewa (!willLeave): days 1..graceDays are free; starting day (graceDays + 1), charge past grace.
+    // - Rencana berhenti / keluar (willLeave): no free grace days; charge from day 1 past anchor until check-out.
+    chargeableDays =
+      rateKind === 'leave'
+        ? daysLateTotal
+        : daysLateTotal > graceDays
+          ? daysLateTotal - graceDays
+          : 0;
     dailyRate = rateKind === 'leave' ? leavePerDay : continuePerDay;
     amount = chargeableDays * dailyRate;
   }

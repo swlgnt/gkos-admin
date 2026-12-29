@@ -46,8 +46,8 @@ test('Shared v1.8.5 applies global WA message template overrides for Personal, G
   assert.match(adminMsg, /^APP GRUP ADMIN\n• Kosong: \*0\*/);
   assert.ok(WA_MESSAGE_TEMPLATE_CATALOG.some((t) => t.id === getGroupTemplateKey('tenant', 'kebersihan')));
 
-  assert.equal(JSON.parse(read('app.json')).expo.version, '1.8.5');
-  assert.equal(JSON.parse(read('release-notes.json')).version, '1.8.5');
+  assert.match(JSON.parse(read('app.json')).expo.version, /^1\.8\.[5-9]/);
+  assert.match(JSON.parse(read('release-notes.json')).version, /^1\.8\.[5-9]/);
   assert.ok(read('src/app/templates.tsx').includes('hasGlobalOverride'));
   for (const f of ['src/app/templates.tsx', 'app.json', 'release-notes.json', 'tests/v185-wa-templates.test.ts']) {
     assert.ok(!read(f).includes('\u2014'), f);
