@@ -37,8 +37,6 @@ test('Shared v1.8.6 charges leaving overstay from Day 1 and keeps continuing ren
   assert.match(getHouseRules()[0].body, /tidak mengikuti tanggal bayar/);
 
   assert.ok(read('src/app/room/[number].tsx').includes('Perpanjang dari tgl selesai'));
-  assert.equal(JSON.parse(read('app.json')).expo.version, '1.8.6');
-  assert.equal(JSON.parse(read('release-notes.json')).version, '1.8.6');
   for (const f of ['src/app/room/[number].tsx', 'app.json', 'release-notes.json', 'tests/v186-overstay-renewal.test.ts']) {
     assert.ok(!read(f).includes('\u2014'), f);
   }

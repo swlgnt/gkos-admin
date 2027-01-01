@@ -332,6 +332,8 @@ export interface FinanceRecord {
   syncRoomPayment?: boolean;
   markRoomOccupied?: boolean;
   forceSyncFullAmount?: boolean;
+  roomPaymentMode?: 'renewal' | 'current_bill';
+  renewalMonths?: number;
 }
 
 export interface AuditLogRecord {

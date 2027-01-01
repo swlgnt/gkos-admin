@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { Badge, Btn, C, Card, Chips, Empty, Field, H1, H2, KeyVal, Label, P, Row, Screen, SwitchRow } from '../components/ui';
+import { docStateOf } from '../lib/derive';
 import { useApp } from '../lib/store';
 import { depositMutationLabel, summarizeTenantDeposits, type TenantDepositBalance } from '../shared/depositLedger';
 import { fmtDate, formatRp, padRoom, todayWibIso } from '../shared/format';
@@ -228,9 +229,12 @@ function SetorForm({ initialRoom, onDone }: { initialRoom: number; onDone: () =>
 }
 
 function PakaiForm({ b, onDone }: { b: TenantDepositBalance; onDone: () => void }) {
-  const { act } = useApp();
-  const [mode, setMode] = useState<'current_bill' | 'renewal'>('current_bill');
-  const [months, setMonths] = useState('1');
+  const { account, act } = useApp();
+  const r = (account?.rooms || []).find((x) => x.number === b.room);
+  // A settled running bill has nothing left to deduct, so the deposit is for the next period.
+  const billSettled = Boolean(r && r.status === 'Terisi' && docStateOf(r, account).isPaid);
+  const [mode, setMode] = useState<'current_bill' | 'renewal'>(billSettled && !r?.willLeave ? 'renewal' : 'current_bill');
+  const [months, setMonths] = useState(String(r?.approvedRenewalMonths || r?.months || 1));
   const [amount, setAmount] = useState(String(b.balance));
   const [date, setDate] = useState(todayWibIso());
   const [notes, setNotes] = useState('');
@@ -272,6 +276,8 @@ function PakaiForm({ b, onDone }: { b: TenantDepositBalance; onDone: () => void 
       />
       {mode === 'renewal' ? (
         <Field label="Durasi perpanjangan (bulan)" value={months} onChangeText={setMonths} keyboardType="number-pad" />
+      ) : billSettled ? (
+        <P size={13}>Tagihan berjalan kamar ini sudah Lunas. Pilih Perpanjang periode baru supaya tanggal sewanya ikut bergeser.</P>
       ) : null}
       <Field label={`Nominal dipakai (maks ${formatRp(b.balance)})`} value={amount} onChangeText={setAmount} keyboardType="number-pad" />
       <Field label="Tanggal (YYYY-MM-DD)" value={date} onChangeText={setDate} />

@@ -338,6 +338,26 @@ export function computeRenewalPeriod(
 }
 
 /**
+ * True when a payment dated `paidIso` can start the next lease period: the running period is
+ * already fully paid and the payment falls inside the renewal window (H-leadDays) or later.
+ * Anchoring on the payment date means the same transaction can never shift the period twice,
+ * because renewing moves `end` beyond the window.
+ */
+export function isRoomRenewalEligible(
+  r: RoomRecord,
+  leadDays = 10,
+  paidIso = todayWibIso(),
+  todayIso = todayWibIso()
+): boolean {
+  if (r.status !== 'Terisi' || !ISO_DATE_RE.test(String(r.end || ''))) return false;
+  const bill = calcBilling(r.number, r.price, r.months, r.deposit, r.status, r.customDiscount || 0);
+  if (bill.netTotal <= 0 || bill.remaining > 0) return false;
+  const paid = ISO_DATE_RE.test(paidIso) && paidIso < todayIso ? paidIso : todayIso;
+  const daysToEnd = diffIsoDays(paid, r.end);
+  return daysToEnd !== null && daysToEnd <= leadDays;
+}
+
+/**
  * Resolves canonical room lease dates when saving a room.
  * Prevents stale `end`/`due`/`cycle` values (spread from existing room records)
  * from suppressing automatic recalculation when `start` or `months` changes,

@@ -321,10 +321,10 @@ export default function RoomDetail() {
                 pathname: '/finance-new',
                 params: {
                   type: 'Pemasukan',
-                  category: b.remaining > 0 && b.paid > 0 ? 'Pelunasan DP' : 'Sewa kamar',
+                  category: b.remaining > 0 ? (b.paid > 0 ? 'Pelunasan DP' : 'Sewa kamar') : r.willLeave ? 'Sewa kamar' : 'Perpanjangan',
                   room: String(r.number),
                   party: r.name || r.email || '',
-                  amount: String(b.remaining || ''),
+                  amount: String(b.remaining || (r.willLeave ? '' : ds.renewalBilling.netTotal) || ''),
                   syncRoom: '1',
                 },
               })

@@ -3,9 +3,10 @@ import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import { Btn, Card, Chips, Field, KeyVal, Label, P, Screen, SwitchRow } from '../components/ui';
 import { useApp } from '../lib/store';
-import { calcBilling } from '../shared/billing';
+import { calcBilling, computeRenewalPeriod, isRoomRenewalEligible } from '../shared/billing';
 import { isRoomPaymentFinanceCategory } from '../shared/depositLedger';
-import { formatRp, todayWibIso } from '../shared/format';
+import { resolveRoomPaymentMode, type RoomPaymentMode } from '../shared/roomPayment';
+import { fmtDate, formatRp, padRoom, todayWibIso } from '../shared/format';
 import type { FinanceType } from '../shared/types';
 
 type EditType = 'Pemasukan' | 'Pengeluaran';
@@ -37,6 +38,8 @@ export default function FinanceNew() {
   );
   const [forceSyncFullAmount, setForceSyncFullAmount] = useState(false);
   const [markRoomOccupied, setMarkRoomOccupied] = useState(false);
+  const [payModeChoice, setPayModeChoice] = useState<RoomPaymentMode | undefined>(undefined);
+  const [renewalMonthsText, setRenewalMonthsText] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const simpleType = type === 'Pemasukan' || type === 'Pengeluaran';
 
@@ -73,6 +76,49 @@ export default function FinanceNew() {
       )
     : null;
 
+  // Mirrors the server rule (shared resolveRoomPaymentMode), so the preview matches what gets saved.
+  const leadDays = Number(acc?.settings?.renewalLeadDays || 10);
+  const canRenew = Boolean(targetRoom && syncRoomPayment && isRoomRenewalEligible(targetRoom, leadDays, date.trim()));
+  const payMode: RoomPaymentMode =
+    targetRoom && canRenew
+      ? resolveRoomPaymentMode(targetRoom, {
+          category,
+          requested: payModeChoice,
+          leadDays,
+          paidDate: date.trim(),
+          isEdit: editing,
+        })
+      : 'current_bill';
+  const isRenewal = payMode === 'renewal';
+  const defaultMonths = targetRoom ? targetRoom.approvedRenewalMonths || targetRoom.months || 1 : 1;
+  const monthsText = renewalMonthsText ?? String(defaultMonths);
+  const renewalMonths = Math.max(1, Math.min(24, Number(monthsText) || defaultMonths));
+  const renewalBillFor = (months: number, paid: number) =>
+    targetRoom
+      ? calcBilling(
+          targetRoom.number,
+          targetRoom.price,
+          months,
+          paid,
+          'Terisi',
+          targetRoom.nextRenewalDiscount || 0,
+          targetRoom.nextRenewalDiscountNote || ''
+        )
+      : null;
+  const renewalPeriod = targetRoom ? computeRenewalPeriod(targetRoom.end, renewalMonths) : null;
+  const renewalBill = renewalBillFor(renewalMonths, amt);
+  const renewalTooEarly = Boolean(targetRoom && !editing && syncRoomPayment && !canRenew && curBill && curBill.netTotal > 0 && curBill.remaining === 0);
+
+  const changeMonths = (text: string) => {
+    const clean = text.replace(/[^\d]/g, '');
+    setRenewalMonthsText(clean);
+    // Follow the package price only while the amount is still the untouched full bill.
+    const next = Math.min(24, Number(clean) || 0);
+    if (!editing && next >= 1 && (amt === 0 || amt === renewalBill?.netTotal)) {
+      setAmount(String(renewalBillFor(next, 0)?.netTotal || amount));
+    }
+  };
+
   const save = async () => {
     if (amt <= 0) {
       toast('Isi nominal lebih dari 0.', true);
@@ -94,12 +140,14 @@ export default function FinanceNew() {
         ...(targetRoom
           ? {
               syncRoomPayment,
+              ...(canRenew ? { roomPaymentMode: payMode } : {}),
+              ...(isRenewal ? { renewalMonths } : {}),
               markRoomOccupied: syncRoomPayment && markRoomOccupied,
-              ...(editing && forceSyncFullAmount ? { forceSyncFullAmount: true } : {}),
+              ...(editing && forceSyncFullAmount && !isRenewal ? { forceSyncFullAmount: true } : {}),
             }
           : {}),
       });
-      toast(editing ? 'Transaksi diperbarui.' : `${type} ${formatRp(amt)} tercatat.`);
+      toast(isRenewal && targetRoom && renewalPeriod ? `Kamar ${padRoom(targetRoom.number)} diperpanjang sampai ${fmtDate(renewalPeriod.end, 'Pasti')}.` : editing ? 'Transaksi diperbarui.' : `${type} ${formatRp(amt)} tercatat.`);
       refresh(true);
       router.back();
     } catch (err) {
@@ -201,7 +249,11 @@ export default function FinanceNew() {
         }}
       />
       <Field label="Tanggal (YYYY-MM-DD)" value={date} onChangeText={setDate} />
-      <Field label="Kamar (1 sampai 16, kosongkan bila umum)" value={room} onChangeText={setRoom} keyboardType="number-pad" maxLength={2} />
+      <Field label="Kamar (1 sampai 16, kosongkan bila umum)" value={room} onChangeText={(v) => {
+          setRoom(v);
+          setPayModeChoice(undefined);
+          setRenewalMonthsText(undefined);
+        }} keyboardType="number-pad" maxLength={2} />
       <Field label={type === 'Pemasukan' || type === 'Modal' ? 'Dari' : 'Dibayar ke / pihak'} value={party} onChangeText={setParty} />
       <Label>Metode</Label>
       <Chips
@@ -218,7 +270,9 @@ export default function FinanceNew() {
         <Card style={{ gap: 6 }}>
           <SwitchRow
             label={
-              editing
+              isRenewal
+                ? `Perbarui periode & pembayaran Kamar ${padRoom(targetRoom.number)}`
+                : editing
                 ? `Sinkronkan selisih nominal ke Kamar ${String(targetRoom.number).padStart(2, '0')}`
                 : `Sinkronkan ke Sudah Dibayar Kamar ${String(targetRoom.number).padStart(2, '0')}`
             }
@@ -228,14 +282,58 @@ export default function FinanceNew() {
               if (!v) setForceSyncFullAmount(false);
             }}
           />
-          {editing && syncRoomPayment && curBill.remaining > 0 ? (
+          {canRenew ? (
+            <>
+              <Label>Pembayaran untuk</Label>
+              <Chips<RoomPaymentMode>
+                value={payMode}
+                onChange={(m) => {
+                  setPayModeChoice(m);
+                  setForceSyncFullAmount(false);
+                }}
+                options={[
+                  { value: 'renewal', label: 'Perpanjang periode' },
+                  { value: 'current_bill', label: editing ? 'Hanya koreksi transaksi' : 'Bayar tagihan berjalan' },
+                ]}
+              />
+              {isRenewal && renewalPeriod && renewalBill ? (
+                <>
+                  <Field label="Durasi perpanjangan (bulan)" value={monthsText} onChangeText={changeMonths} keyboardType="number-pad" maxLength={2} />
+                  <KeyVal k="Periode baru" v={`${fmtDate(renewalPeriod.start, 'Pasti')} s.d. ${fmtDate(renewalPeriod.end, 'Pasti')}`} strong />
+                  <KeyVal k="Tagihan periode baru" v={formatRp(renewalBill.netTotal)} />
+                  <KeyVal k="Sisa setelah disimpan" v={`${formatRp(renewalBill.remaining)} (${renewalBill.paidStatus})`} />
+                </>
+              ) : (
+                <P muted size={13}>
+                  Periode kamar tetap sampai {fmtDate(targetRoom.end, 'Pasti')} dan sudah Lunas.
+                </P>
+              )}
+            </>
+          ) : null}
+          {renewalTooEarly ? (
+            <>
+              <P size={13}>
+                {targetRoom.status === 'Terisi'
+                  ? `Periode tidak akan bergeser: tanggal bayar belum masuk H-${leadDays} sebelum ${fmtDate(targetRoom.end, 'Pasti')}, padahal tagihan berjalan sudah Lunas. Untuk bayar di muka, catat sebagai deposit sewa.`
+                  : 'Tagihan kamar ini sudah Lunas. Untuk bayar di muka, catat sebagai deposit sewa.'}
+              </P>
+              <Btn
+                small
+                tone="quiet"
+                icon="save-outline"
+                title="Buka deposit sewa"
+                onPress={() => router.replace({ pathname: '/deposits', params: { room: String(targetRoom.number) } })}
+              />
+            </>
+          ) : null}
+          {editing && syncRoomPayment && !isRenewal && curBill.remaining > 0 ? (
             <SwitchRow
               label="Tambahkan penuh ke Sudah Dibayar kamar (transaksi lama belum tersinkron)"
               value={forceSyncFullAmount}
               onChange={setForceSyncFullAmount}
             />
           ) : null}
-          {(!editing && syncRoomPayment) || forceSyncFullAmount ? (
+          {!isRenewal && ((!editing && syncRoomPayment) || forceSyncFullAmount) ? (
             <>
               <KeyVal k="Sudah dibayar saat ini" v={formatRp(curBill.paid)} />
               <KeyVal k="Setelah disimpan" v={`${formatRp(nextBillPreview.paid)} (${nextBillPreview.paidStatus})`} />

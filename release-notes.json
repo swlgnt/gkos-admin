@@ -1,9 +1,10 @@
 {
-  "version": "1.8.6",
-  "headline": "Revisi aturan overstay keluar (mulai hari ke-1) & perpanjangan lanjut sewa",
+  "version": "1.8.7",
+  "headline": "Catat pembayaran masuk kini ikut memperpanjang periode kamar",
   "items": [
-    "Biaya harian overstay bagi penghuni berhenti/keluar kini dihitung otomatis mulai hari ke-1 masa tenggang hingga keluar.",
-    "Denda lanjut sewa tetap memiliki masa tenggang 7 hari (mulai hari ke-8), dan awal bulan berjalan tetap melanjutkan tanggal habis bulan sebelumnya (bukan tanggal bayar).",
-    "Tambah tombol bantu Perpanjang dari tgl selesai di Ubah Kamar."
+    "Kamar yang sudah lunas dan masuk masa perpanjangan otomatis memakai Perpanjang periode, lengkap dengan durasi dan pratinjau tanggal baru.",
+    "Nominal mengikuti harga paket saat durasi perpanjangan diubah.",
+    "Ada peringatan bila pembayaran terlalu awal sehingga periode belum bergeser.",
+    "Pakai deposit ke sewa otomatis memilih Perpanjang periode baru bila tagihan berjalan sudah lunas."
   ]
 }
